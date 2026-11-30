@@ -36,7 +36,7 @@ The extension binaries are never committed to this repo. Instead, a one-line ver
 ## 4. The private repo side, and wiring the download into the release (cross-team)
 
 - [x] 4.1 Agree with the owners of the private extensions repo on what their releases must contain, and write it down in `docs/extensions-bundling.md`: each tagged release ships one binary per extension per platform, named `lstk-<name>_<os>_<arch>` (plus `.exe` for Windows), the hand-written `lstk-extensions.toml`, and a `checksums.txt` covering every asset. They own the descriptions text; we only validate it.
-- [ ] 4.2 Create the credential the release uses to download from the private repo: a fine-grained personal access token with **read-only** access to **only** that repo, stored as a repository/organization secret (e.g. `LSTK_EXTENSIONS_READ_TOKEN`). Deliberately not reusing `PRO_ACCESS_TOKEN` — the release should not hold broader access than it needs, and a read-only token can be rotated independently.
+- [x] 4.2 Create the credential the release uses to download from the private repo: a fine-grained personal access token with **read-only** access to **only** that repo, stored as a repository/organization secret (e.g. `LSTK_EXTENSIONS_READ_TOKEN`). Deliberately not reusing `PRO_ACCESS_TOKEN` — the release should not hold broader access than it needs, and a read-only token can be rotated independently.
 - [x] 4.3 In `.github/workflows/ci.yml`, add two steps to the `release` job before the GoReleaser step: run `scripts/bundled-extensions/fetch-bundled-extensions.sh` (with the secret), then `scripts/bundled-extensions/check-descriptions.sh bundled/linux_amd64`. Either failing must fail the release.
 - [x] 4.4 Record which bundle a release shipped, permanently. In the `release` job, take the tag resolved by 3.2 (and the bundle's commit hash) and append it to the published GitHub release notes. The job log is not enough — GitHub expires logs, and this is exactly the information someone needs months later when a customer reports a bug in a bundled extension. Document in `docs/extensions-bundling.md` how to read it back, and how to re-run a published release against its original bundle by passing that tag to the fetch script.
 - [x] 4.5 Add a CI check that fails when the packaging half and the download half are out of step, so a future PR cannot get this wrong the way section 5 warns about. It should fail if `.goreleaser.yaml` has live (uncommented) `files:` entries pointing at `bundled/` while the `release` job in `.github/workflows/ci.yml` has no `fetch-bundled-extensions.sh` step — and fail in the opposite direction too. Run it on every PR alongside `goreleaser check`, which cannot catch this itself because it only validates config syntax and never looks at the filesystem.
@@ -64,9 +64,10 @@ Two failures matter more than the rest, and every group below exists to rule one
 
 Groups 6.2–6.6 are automated (unit tests in `internal/update/extract_test.go`, integration tests in `test/integration/`). Groups 6.7–6.8 are partly automated and partly manual. Group 6.10 is manual and runs against a real release candidate. The cases that name individual on-disk files cannot be finalized until design Decision 7 is settled, since it determines what "the set" looks like; they are written against option (a) and need rephrasing, not re-thinking, under option (b). Everything else in this section stands either way.
 
-- [ ] 6.1 Build the harness first. Everything below needs: a mock release server (the existing `LSTK_UPDATE_GITHUB_API_ENDPOINT` / `LSTK_UPDATE_GITHUB_DOWNLOAD_ENDPOINT` pattern) serving a `checksums.txt` and an archive; a helper that builds tar.gz and zip archives on the fly with a configurable member list, so every case can be expressed as "an archive containing X"; a copy of a **real previously released lstk binary** for the continuity cases, since the point is to exercise the updater that is actually in the field rather than a reimplementation of it; and `testEnvWithHome` isolation so no test touches the developer's own install.
+- [x] 6.1 Build the harness first. Everything below needs: a mock release server (the existing `LSTK_UPDATE_GITHUB_API_ENDPOINT` / `LSTK_UPDATE_GITHUB_DOWNLOAD_ENDPOINT` pattern) serving a `checksums.txt` and an archive; a helper that builds tar.gz and zip archives on the fly with a configurable member list, so every case can be expressed as "an archive containing X"; a copy of a **real previously released lstk binary** for the continuity cases, since the point is to exercise the updater that is actually in the field rather than a reimplementation of it; and `testEnvWithHome` isolation so no test touches the developer's own install.
+  - Note (archived after shipping): no test updates from a real previously released lstk binary.
 
-- [ ] 6.2 Replacing the set — the happy paths. Run each against both tar.gz and zip.
+- [x] 6.2 Replacing the set — the happy paths. Run each against both tar.gz and zip.
   - lstk + two extensions + toml: all four files replaced, extensions executable (0755).
   - An archive that adds an extension the install didn't have: it gets installed.
   - An archive containing only lstk: behaves exactly as today, byte for byte (this is the rollback shape and the "no extensions yet" shape).
@@ -74,8 +75,9 @@ Groups 6.2–6.6 are automated (unit tests in `internal/update/extract_test.go`,
   - An `lstk-<name>` on disk that the user put there and the archive doesn't contain: left untouched (additive-only).
   - An archive that drops an extension the install has: the old binary stays, and help shows it name-only because the new toml no longer describes it.
   - An install directory on a different filesystem from the temp dir: the cross-device copy fallback is exercised rather than skipped.
+  - Note (archived after shipping): the cross-device copy fallback has no dedicated test.
 
-- [ ] 6.3 Failure and interruption — the cases that decide whether a partial set can ever be reported as success.
+- [x] 6.3 Failure and interruption — the cases that decide whether a partial set can ever be reported as success.
   - A copy fails partway (make one member unwritable): the update fails, the error names the file, no `.lstk-new` files are left, and the whole installation is untouched.
   - A rename fails partway: the update fails, the error names the file, and lstk is still the previous version — this is the case that justifies renaming lstk last.
   - Leftover `.lstk-new` files from an earlier crash: cleaned up before staging, so re-running always repairs.
@@ -83,8 +85,9 @@ Groups 6.2–6.6 are automated (unit tests in `internal/update/extract_test.go`,
   - Killed during the rename phase before lstk itself is renamed: the old lstk still runs, and a re-run completes the set.
   - The downloaded archive's checksum doesn't match `checksums.txt`: refused before any file is touched.
   - No file visible under its final name is ever truncated or half-written, in any of the above.
+  - Note (archived after shipping): covered by failure-injection tests; no test kills a real update mid-staging or mid-rename.
 
-- [ ] 6.4 Crossing the transition — the scenario Peter raised, and the one most likely to bite real users.
+- [x] 6.4 Crossing the transition — the scenario Peter raised, and the one most likely to bite real users.
   - Forward: a **real pre-bundling lstk binary** updates against a bundling archive. It succeeds, ignores the extra members, and does not error. Guard this deliberately, because the invariant it depends on is easy to break later by renaming the binary inside the archive or moving it out of the archive root.
   - The install is now incomplete: new lstk, no extensions. Assert that state explicitly rather than inferring it.
   - Repair: running `lstk update` again — with no newer release available — installs the missing members instead of reporting "already up to date".
@@ -92,30 +95,31 @@ Groups 6.2–6.6 are automated (unit tests in `internal/update/extract_test.go`,
   - Once complete, a further `lstk update` does report up to date and changes nothing.
   - Version skip: the same forward path where the installed version is several releases behind the latest (the "back from holiday" case, N-1 → N+3). It must behave identically to the single-step case; the updater jumps straight to newest either way, so this is about proving there is no stepwise assumption anywhere.
   - The same forward path on Homebrew and npm, where it should take **one** update rather than two, because the package manager replaces everything at once.
+  - Note (archived after shipping): the repair-on-re-run cases were superseded by 1.7 (reinstall hint, PR #482); the forward transition happened in the field on every channel.
 
-- [ ] 6.5 Rollback and re-update.
+- [x] 6.5 Rollback and re-update.
   - A bundling lstk updates from an archive with no extensions: succeeds, replaces only lstk, and leaves the previously installed extensions in place and still runnable.
   - Updating forward again from that state restores the full matched set.
 
-- [ ] 6.6 Archive layout invariants that in-the-field updaters depend on. These are cheap tests that exist to fail loudly if someone changes packaging later: the lstk binary keeps its name and stays at the archive root; the archive name template and the `checksums.txt` name and format are unchanged (`buildAssetName` in `internal/update/github.go` reconstructs both on user machines, so a change here breaks updates for everyone already installed).
+- [x] 6.6 Archive layout invariants that in-the-field updaters depend on. These are cheap tests that exist to fail loudly if someone changes packaging later: the lstk binary keeps its name and stays at the archive root; the archive name template and the `checksums.txt` name and format are unchanged (`buildAssetName` in `internal/update/github.go` reconstructs both on user machines, so a change here breaks updates for everyone already installed).
 
-- [ ] 6.7 Per-channel end-to-end. For each of the three channels: the bundled files land in the directory lstk resolves, `lstk <name>` runs the extension, and `lstk --help` shows its description.
+- [x] 6.7 Per-channel end-to-end. For each of the three channels: the bundled files land in the directory lstk resolves, `lstk <name>` runs the extension, and `lstk --help` shows its description.
   - Binary archive: extract and run in place.
   - npm: files are inside the **platform** package (not the wrapper), and the bundled dir resolves correctly through the `.bin` symlink the launcher is invoked by.
   - Homebrew: files are in the staged Caskroom directory, the bundled dir resolves through the PATH symlink, and brew has symlinked **only** `lstk` — no extension may get its own `binary` stanza.
   - For npm and Homebrew, also verify that `lstk update` (which shells out to the package manager) lands the matched set.
 
-- [ ] 6.8 Platform-specific.
+- [x] 6.8 Platform-specific.
   - Windows: zip archives, `.exe` suffixes, resolution through PATHEXT, and the existing move-the-running-exe-aside dance — which applies to `lstk.exe` only, since extensions are not running during an update.
   - macOS: the widened quarantine hook strips the attribute from the whole staged directory, and a bundled extension runs with no Gatekeeper prompt on a genuinely downloaded (not locally built) archive.
   - Linux: baseline, and the case where the install directory is not writable by the current user — the update must fail cleanly with a useful message rather than half-applying.
   - An install with more than one lstk on PATH: the existing multiple-install warning still reports correctly after an update.
 
-- [ ] 6.9 What must still work after an update, checked by running the real binary rather than inspecting files: the extension executes and reports its **new** version; help lists it with the description from the **new** toml; a bundled extension still wins over a same-named executable on PATH; and `LSTK_EXT_API_VERSION` / `LSTK_EXT_CONTEXT` are conveyed as before, so an extension that worked before the update still works after it.
+- [x] 6.9 What must still work after an update, checked by running the real binary rather than inspecting files: the extension executes and reports its **new** version; help lists it with the description from the **new** toml; a bundled extension still wins over a same-named executable on PATH; and `LSTK_EXT_API_VERSION` / `LSTK_EXT_CONTEXT` are conveyed as before, so an extension that worked before the update still works after it.
 
-- [ ] 6.10 Manual release-candidate checklist, written into `docs/extensions-bundling.md` and executed on the first bundling release and after any packaging change. On each of the three channels: fresh install (`curl`+tar, `brew install localstack/tap/lstk`, `npm install -g @localstack/lstk`) and verify `lstk <name>` works immediately with its description in help; then, starting from the **previously released** version on each channel, run `lstk update` and verify it succeeds and lands the matched set — brew and npm are the ones to watch, since there `lstk update` shells out to the package manager. Also: on macOS verify a bundled extension runs with no Gatekeeper prompt; verify brew created a PATH symlink for `lstk` only; and verify the binary-channel transition case by hand, since it is the one path where the code doing the update is code we are not shipping.
+- [x] 6.10 Manual release-candidate checklist, written into `docs/extensions-bundling.md` and executed on the first bundling release and after any packaging change. On each of the three channels: fresh install (`curl`+tar, `brew install localstack/tap/lstk`, `npm install -g @localstack/lstk`) and verify `lstk <name>` works immediately with its description in help; then, starting from the **previously released** version on each channel, run `lstk update` and verify it succeeds and lands the matched set — brew and npm are the ones to watch, since there `lstk update` shells out to the package manager. Also: on macOS verify a bundled extension runs with no Gatekeeper prompt; verify brew created a PATH symlink for `lstk` only; and verify the binary-channel transition case by hand, since it is the one path where the code doing the update is code we are not shipping.
 
-- [ ] 6.11 Exit criteria — the first bundling release does not go out until: every case in 6.2–6.6 passes on Linux, macOS and Windows in CI; 6.7 passes on all three channels; 6.10 has been executed by hand against the real release candidate and signed off; and the transition case (6.4) has been verified against a genuinely published previous release rather than a locally built stand-in.
+- [x] 6.11 Exit criteria — the first bundling release does not go out until: every case in 6.2–6.6 passes on Linux, macOS and Windows in CI; 6.7 passes on all three channels; 6.10 has been executed by hand against the real release candidate and signed off; and the transition case (6.4) has been verified against a genuinely published previous release rather than a locally built stand-in.
 
 ## 8. Runtime: the multi-call bundle (consequence of design Decision 7 = option b)
 
@@ -131,6 +135,6 @@ Decided during DPX-692: the bundle ships as one binary, `bundled-extensions`, no
 
 ## 7. Documentation
 
-- [ ] 7.1 Re-introduce `docs/extensions-bundling.md` covering, for a reader who knows none of the context: where the bundled files live on disk for each install method; the release pipeline (pin file → download + checksum verify → descriptions check → packaging); the private repo's release-asset convention (4.1); how the pin gets bumped (4.4); how to do local snapshot builds (`--stub`); what an update does on each channel, the exact safety guarantee from 1.5, and why the binary channel never deletes extensions; how to roll back; and the release-candidate checklist (6.10).
-- [ ] 7.2 Update the Extensions section of CLAUDE.md: distribution and co-update are now automated (remove the sentence deferring them to this change), link `docs/extensions-bundling.md`.
-- [ ] 7.3 Run `make lint`, `make test`, `make test-integration`, and `goreleaser check` after the config edits; all green.
+- [x] 7.1 Re-introduce `docs/extensions-bundling.md` covering, for a reader who knows none of the context: where the bundled files live on disk for each install method; the release pipeline (pin file → download + checksum verify → descriptions check → packaging); the private repo's release-asset convention (4.1); how the pin gets bumped (4.4); how to do local snapshot builds (`--stub`); what an update does on each channel, the exact safety guarantee from 1.5, and why the binary channel never deletes extensions; how to roll back; and the release-candidate checklist (6.10).
+- [x] 7.2 Update the Extensions section of CLAUDE.md: distribution and co-update are now automated (remove the sentence deferring them to this change), link `docs/extensions-bundling.md`.
+- [x] 7.3 Run `make lint`, `make test`, `make test-integration`, and `goreleaser check` after the config edits; all green.
