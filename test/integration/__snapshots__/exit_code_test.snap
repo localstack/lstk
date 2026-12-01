@@ -53,13 +53,13 @@ Commands:
   zsh         Generate the tab-completion script for Zsh
 
 Options:
-  -h, --help   help for completion
+  -h, --help[=true|false]   help for completion
 
 Global Options:
-      --config string         Path to config file
-      --endpoint-url string   Target an existing, externally-managed emulator at this URL
-      --json                  Output in JSON format (only supported by some commands)
-      --non-interactive       Disable interactive mode
+      --config string                  Path to config file
+      --endpoint-url string            Target an existing, externally-managed emulator at this URL
+      --json[=true|false]              Output in JSON format (only supported by some commands)
+      --non-interactive[=true|false]   Disable interactive mode
 ---
 
 [TestBareParentCommandExitsZero_config_1]
@@ -71,13 +71,13 @@ Commands:
   path        Print the configuration file path
 
 Options:
-  -h, --help   help for config
+  -h, --help[=true|false]   help for config
 
 Global Options:
-      --config string         Path to config file
-      --endpoint-url string   Target an existing, externally-managed emulator at this URL
-      --json                  Output in JSON format (only supported by some commands)
-      --non-interactive       Disable interactive mode
+      --config string                  Path to config file
+      --endpoint-url string            Target an existing, externally-managed emulator at this URL
+      --json[=true|false]              Output in JSON format (only supported by some commands)
+      --non-interactive[=true|false]   Disable interactive mode
 ---
 
 [TestBareParentCommandExitsZero_inspect_1]
@@ -93,13 +93,13 @@ Commands:
   enable      Enable App Inspector
 
 Options:
-  -h, --help   help for inspect
+  -h, --help[=true|false]   help for inspect
 
 Global Options:
-      --config string         Path to config file
-      --endpoint-url string   Target an existing, externally-managed emulator at this URL
-      --json                  Output in JSON format (only supported by some commands)
-      --non-interactive       Disable interactive mode
+      --config string                  Path to config file
+      --endpoint-url string            Target an existing, externally-managed emulator at this URL
+      --json[=true|false]              Output in JSON format (only supported by some commands)
+      --non-interactive[=true|false]   Disable interactive mode
 ---
 
 [TestBareParentCommandExitsZero_setup_1]
@@ -112,13 +112,13 @@ Commands:
   azure       Set up Azure CLI integration with LocalStack
 
 Options:
-  -h, --help   help for setup
+  -h, --help[=true|false]   help for setup
 
 Global Options:
-      --config string         Path to config file
-      --endpoint-url string   Target an existing, externally-managed emulator at this URL
-      --json                  Output in JSON format (only supported by some commands)
-      --non-interactive       Disable interactive mode
+      --config string                  Path to config file
+      --endpoint-url string            Target an existing, externally-managed emulator at this URL
+      --json[=true|false]              Output in JSON format (only supported by some commands)
+      --non-interactive[=true|false]   Disable interactive mode
 ---
 
 [TestBareParentCommandExitsZero_snapshot_1]
@@ -135,13 +135,13 @@ Commands:
   versions    List the version history of a cloud snapshot
 
 Options:
-  -h, --help   help for snapshot
+  -h, --help[=true|false]   help for snapshot
 
 Global Options:
-      --config string         Path to config file
-      --endpoint-url string   Target an existing, externally-managed emulator at this URL
-      --json                  Output in JSON format (only supported by some commands)
-      --non-interactive       Disable interactive mode
+      --config string                  Path to config file
+      --endpoint-url string            Target an existing, externally-managed emulator at this URL
+      --json[=true|false]              Output in JSON format (only supported by some commands)
+      --non-interactive[=true|false]   Disable interactive mode
 ---
 
 [TestBareParentCommandExitsZero_volume_1]
@@ -154,13 +154,13 @@ Commands:
   path        Print the volume directory path
 
 Options:
-  -h, --help   help for volume
+  -h, --help[=true|false]   help for volume
 
 Global Options:
-      --config string         Path to config file
-      --endpoint-url string   Target an existing, externally-managed emulator at this URL
-      --json                  Output in JSON format (only supported by some commands)
-      --non-interactive       Disable interactive mode
+      --config string                  Path to config file
+      --endpoint-url string            Target an existing, externally-managed emulator at this URL
+      --json[=true|false]              Output in JSON format (only supported by some commands)
+      --non-interactive[=true|false]   Disable interactive mode
 ---
 
 [TestInvalidUsageExitsNonZero_removed_config_profile_subcommand_1]

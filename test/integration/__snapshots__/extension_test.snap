@@ -37,18 +37,18 @@ Extensions:
   deploy
 
 Options:
-      --config string         Path to config file
-      --endpoint-url string   Target an existing, externally-managed emulator at this URL
-  -h, --help                  Show help
-      --image string          Container image to run for this start only (not saved to config)
-      --json                  Output in JSON format (only supported by some commands)
-      --no-snapshot           Skip auto-loading the configured snapshot for this run
-      --non-interactive       Disable interactive mode
-      --persist               Persist emulator state across restarts
-      --snapshot string       Snapshot REF to load after start (overrides config for this run)
-      --timeout duration      Maximum time to wait for the emulator to become ready (overrides LSTK_STARTUP_TIMEOUT; 0 uses the default)
-  -t, --type string           Emulator type to start (aws, snowflake, azure)
-  -v, --version               Show version
+      --config string                  Path to config file
+      --endpoint-url string            Target an existing, externally-managed emulator at this URL
+  -h, --help[=true|false]              Show help
+      --image string                   Container image to run for this start only (not saved to config)
+      --json[=true|false]              Output in JSON format (only supported by some commands)
+      --no-snapshot[=true|false]       Skip auto-loading the configured snapshot for this run
+      --non-interactive[=true|false]   Disable interactive mode
+      --persist[=true|false]           Persist emulator state across restarts
+      --snapshot string                Snapshot REF to load after start (overrides config for this run)
+      --timeout duration               Maximum time to wait for the emulator to become ready (overrides LSTK_STARTUP_TIMEOUT; 0 uses the default)
+  -t, --type string                    Emulator type to start (aws, snowflake, azure)
+  -v, --version[=true|false]           Show version
 ---
 
 [TestExtensionEndpointOmittedWhenNoRuntime_1]
@@ -100,18 +100,18 @@ Extensions:
   hello
 
 Options:
-      --config string         Path to config file
-      --endpoint-url string   Target an existing, externally-managed emulator at this URL
-  -h, --help                  Show help
-      --image string          Container image to run for this start only (not saved to config)
-      --json                  Output in JSON format (only supported by some commands)
-      --no-snapshot           Skip auto-loading the configured snapshot for this run
-      --non-interactive       Disable interactive mode
-      --persist               Persist emulator state across restarts
-      --snapshot string       Snapshot REF to load after start (overrides config for this run)
-      --timeout duration      Maximum time to wait for the emulator to become ready (overrides LSTK_STARTUP_TIMEOUT; 0 uses the default)
-  -t, --type string           Emulator type to start (aws, snowflake, azure)
-  -v, --version               Show version
+      --config string                  Path to config file
+      --endpoint-url string            Target an existing, externally-managed emulator at this URL
+  -h, --help[=true|false]              Show help
+      --image string                   Container image to run for this start only (not saved to config)
+      --json[=true|false]              Output in JSON format (only supported by some commands)
+      --no-snapshot[=true|false]       Skip auto-loading the configured snapshot for this run
+      --non-interactive[=true|false]   Disable interactive mode
+      --persist[=true|false]           Persist emulator state across restarts
+      --snapshot string                Snapshot REF to load after start (overrides config for this run)
+      --timeout duration               Maximum time to wait for the emulator to become ready (overrides LSTK_STARTUP_TIMEOUT; 0 uses the default)
+  -t, --type string                    Emulator type to start (aws, snowflake, azure)
+  -v, --version[=true|false]           Show version
 ---
 
 [TestExtensionHelpMissingDescriptionsFileDegrades_1]
@@ -150,18 +150,18 @@ Extensions:
   deploy
 
 Options:
-      --config string         Path to config file
-      --endpoint-url string   Target an existing, externally-managed emulator at this URL
-  -h, --help                  Show help
-      --image string          Container image to run for this start only (not saved to config)
-      --json                  Output in JSON format (only supported by some commands)
-      --no-snapshot           Skip auto-loading the configured snapshot for this run
-      --non-interactive       Disable interactive mode
-      --persist               Persist emulator state across restarts
-      --snapshot string       Snapshot REF to load after start (overrides config for this run)
-      --timeout duration      Maximum time to wait for the emulator to become ready (overrides LSTK_STARTUP_TIMEOUT; 0 uses the default)
-  -t, --type string           Emulator type to start (aws, snowflake, azure)
-  -v, --version               Show version
+      --config string                  Path to config file
+      --endpoint-url string            Target an existing, externally-managed emulator at this URL
+  -h, --help[=true|false]              Show help
+      --image string                   Container image to run for this start only (not saved to config)
+      --json[=true|false]              Output in JSON format (only supported by some commands)
+      --no-snapshot[=true|false]       Skip auto-loading the configured snapshot for this run
+      --non-interactive[=true|false]   Disable interactive mode
+      --persist[=true|false]           Persist emulator state across restarts
+      --snapshot string                Snapshot REF to load after start (overrides config for this run)
+      --timeout duration               Maximum time to wait for the emulator to become ready (overrides LSTK_STARTUP_TIMEOUT; 0 uses the default)
+  -t, --type string                    Emulator type to start (aws, snowflake, azure)
+  -v, --version[=true|false]           Show version
 ---
 
 [TestExtensionSelfAuthorizationRefusesWithoutToken_1]
