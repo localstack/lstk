@@ -28,12 +28,12 @@ type Client struct {
 }
 
 // isFeatureUnavailableResponse reports whether a non-2xx response from a
-// /_localstack/pods* endpoint means the snapshot feature itself isn't available
-// (the license doesn't cover it), rather than the operation having failed. When
-// unentitled, the emulator never registers these routes at all, so every method
-// falls through to the generic unmatched-path handler, which replies with a bare
-// 404 and no body — a shape every real pods error can be told apart from, since
-// those always carry a message (or arrive as an NDJSON error event).
+// /_localstack/pods* or /_localstack/state/reset endpoint means the feature itself
+// isn't available (the license doesn't cover it), rather than the operation having
+// failed. When unentitled, the emulator never registers these routes at all, so it
+// answers every method with its unmatched-path 404: a bare one with no body on older
+// emulators, exactly {"message": "Not Found"} from v2026.9.0. Real errors from these
+// routes always carry their own message (or arrive as an NDJSON error event).
 //
 // The paths these calls target are hardcoded, never user-supplied, so a URL typo
 // cannot reach this and be misreported as an entitlement problem.
@@ -52,7 +52,18 @@ type Client struct {
 //     pods product string can't be verified from either repo, so a local check risks
 //     blocking paying customers.
 func isFeatureUnavailableResponse(statusCode int, body []byte) bool {
-	return statusCode == http.StatusNotFound && len(bytes.TrimSpace(body)) == 0
+	if statusCode != http.StatusNotFound {
+		return false
+	}
+	trimmed := bytes.TrimSpace(body)
+	if len(trimmed) == 0 {
+		return true
+	}
+	var generic map[string]any
+	if err := json.Unmarshal(trimmed, &generic); err != nil {
+		return false
+	}
+	return len(generic) == 1 && generic["message"] == "Not Found"
 }
 
 // emulatorStatusError formats a non-2xx emulator response. header is the whole
@@ -442,12 +453,13 @@ func (c *Client) RemovePodSnapshot(ctx context.Context, baseURL, podName, authTo
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
+		// Checked first: the emulator's generic not-found body also says "not found".
+		if isFeatureUnavailableResponse(resp.StatusCode, body) {
+			return snapshot.ErrSnapshotFeatureUnavailable
+		}
 		bodyStr := strings.TrimSpace(string(body))
 		if strings.Contains(strings.ToLower(bodyStr), "not found") {
 			return fmt.Errorf("%w: %s", snapshot.ErrPodNotFound, bodyStr)
-		}
-		if isFeatureUnavailableResponse(resp.StatusCode, body) {
-			return snapshot.ErrSnapshotFeatureUnavailable
 		}
 		return emulatorStatusError(fmt.Sprintf("pod remove failed (HTTP %d)", resp.StatusCode), body)
 	}

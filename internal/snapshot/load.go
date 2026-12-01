@@ -38,11 +38,10 @@ var ErrInvalidSnapshotFile = errors.New("not a valid snapshot file")
 // paid entitlement for snapshots (branded "Cloud Pods", but required for
 // local-file and S3-remote saves too, not just platform pods). Its
 // /_localstack/pods* routes are then never registered, so the emulator
-// replies with a bare, empty-body 404 — see isFeatureUnavailableResponse.
+// replies with its unmatched-path 404 (see isFeatureUnavailableResponse).
 //
-// Kept feature-neutral since aws.Client.ResetState is shared with `lstk
-// reset`, which surfaces this text directly; snapshot-specific wording lives
-// in emitFeatureUnavailableError instead.
+// Kept feature-neutral since aws.Client.ResetState also returns it for `lstk
+// reset`; each command renders its own wording (emitFeatureUnavailableError here).
 var ErrSnapshotFeatureUnavailable = errors.New("feature not available on this plan")
 
 // emitFeatureUnavailableError renders the shared "requires a paid plan" message

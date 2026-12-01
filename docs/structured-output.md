@@ -105,7 +105,7 @@ Every `error.code` is one of the following fixed constants. A failure that doesn
 | `CREDENTIALS_MISSING` | Required third-party credentials (e.g. AWS credentials for an S3 remote) could not be resolved | No | `AUTH` |
 | `LICENSE_INVALID` | The platform rejected the configured license/token | No | `AUTH` |
 | `LICENSE_UNSUPPORTED_TAG` | The configured image tag is not covered by the license | No | `AUTH` |
-| `LICENSE_NOT_COVERED` | The token is valid but the plan does not include the requested emulator (e.g. Snowflake/Azure on a plan without it) — distinct from `LICENSE_INVALID`'s bad/expired token, since the remediation differs (upgrade plan vs. re-authenticate) | No | `AUTH` |
+| `LICENSE_NOT_COVERED` | The token is valid but the plan does not include the requested emulator or feature (e.g. Snowflake/Azure, or `reset`, on a plan without it) — distinct from `LICENSE_INVALID`'s bad/expired token, since the remediation differs (upgrade plan vs. re-authenticate) | No | `AUTH` |
 | `SNAPSHOT_NOT_FOUND` | The referenced snapshot does not exist | No | `RESOURCE` |
 | `SNAPSHOT_INVALID_REF` | The snapshot reference could not be parsed | No | `RESOURCE` |
 | `SNAPSHOT_REMOTE_ERROR` | A platform or S3 remote call failed | Yes | `RESOURCE` |
@@ -238,7 +238,7 @@ Codes: `RUNTIME_UNAVAILABLE`, `EMULATOR_NOT_RUNNING` (today, `stop` fails fast o
   "error": null
 }
 ```
-Codes: `EMULATOR_NOT_CONFIGURED` (no AWS container configured), `EMULATOR_NOT_RUNNING`, `CONFIRMATION_REQUIRED` (no `--force` outside a TTY, exit code `3`), `RUNTIME_UNAVAILABLE`, `CONFIG_INVALID`, `CONFIG_NOT_FOUND` (bad or missing `--config` path).
+Codes: `EMULATOR_NOT_CONFIGURED` (no AWS container configured), `EMULATOR_NOT_RUNNING`, `CONFIRMATION_REQUIRED` (no `--force` outside a TTY, exit code `3`), `LICENSE_NOT_COVERED` (the plan does not include state reset), `RUNTIME_UNAVAILABLE`, `CONFIG_INVALID`, `CONFIG_NOT_FOUND` (bad or missing `--config` path).
 
 **`lstk update`** — differs between `--check` and an applied update.
 ```json

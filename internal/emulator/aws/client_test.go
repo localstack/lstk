@@ -413,43 +413,58 @@ func snapshotOps() map[string]func(context.Context, *Client, string) error {
 	}
 }
 
-// An unentitled emulator never registers the pods routes, so every one of them
-// falls through to the router's bare 404 with no body.
-func TestSnapshotEndpointsTranslateEmptyBody404(t *testing.T) {
+// An unentitled emulator never registers these routes. Older emulators answer
+// that with a bare 404, those from v2026.9.0 with a generic JSON 404.
+func TestSnapshotEndpointsTranslateUnregisteredRoute404(t *testing.T) {
 	t.Parallel()
 
-	for name, invoke := range snapshotOps() {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				w.WriteHeader(http.StatusNotFound)
-			}))
-			defer srv.Close()
+	bodies := map[string]string{
+		"empty body":   "",
+		"generic JSON": `{"message": "Not Found"}`,
+		"compact JSON": `{"message":"Not Found"}` + "\n",
+	}
+	for bodyName, body := range bodies {
+		for name, invoke := range snapshotOps() {
+			t.Run(bodyName+"/"+name, func(t *testing.T) {
+				t.Parallel()
+				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					w.WriteHeader(http.StatusNotFound)
+					_, _ = w.Write([]byte(body))
+				}))
+				defer srv.Close()
 
-			err := invoke(context.Background(), NewClient(), srv.URL)
-			require.ErrorIs(t, err, snapshot.ErrSnapshotFeatureUnavailable)
-		})
+				err := invoke(context.Background(), NewClient(), srv.URL)
+				require.ErrorIs(t, err, snapshot.ErrSnapshotFeatureUnavailable)
+			})
+		}
 	}
 }
 
-// The discriminator must stay narrow: a 404 carrying a message is a real error
-// from a route that does exist, not a licensing verdict.
+// The discriminator must stay narrow: a 404 carrying its own message is a real
+// error from a route that does exist, not a licensing verdict.
 func TestSnapshotEndpointsKeep404WithBodyGeneric(t *testing.T) {
 	t.Parallel()
 
-	for name, invoke := range snapshotOps() {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				w.WriteHeader(http.StatusNotFound)
-				_, _ = w.Write([]byte("something specific went wrong"))
-			}))
-			defer srv.Close()
+	bodies := map[string]string{
+		"plain text":       "something specific went wrong",
+		"specific message": `{"message": "Pod not found"}`,
+		"extra field":      `{"message": "Not Found", "error": "pod missing"}`,
+	}
+	for bodyName, body := range bodies {
+		for name, invoke := range snapshotOps() {
+			t.Run(bodyName+"/"+name, func(t *testing.T) {
+				t.Parallel()
+				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					w.WriteHeader(http.StatusNotFound)
+					_, _ = w.Write([]byte(body))
+				}))
+				defer srv.Close()
 
-			err := invoke(context.Background(), NewClient(), srv.URL)
-			require.Error(t, err)
-			assert.NotErrorIs(t, err, snapshot.ErrSnapshotFeatureUnavailable)
-		})
+				err := invoke(context.Background(), NewClient(), srv.URL)
+				require.Error(t, err)
+				assert.NotErrorIs(t, err, snapshot.ErrSnapshotFeatureUnavailable)
+			})
+		}
 	}
 }
 
