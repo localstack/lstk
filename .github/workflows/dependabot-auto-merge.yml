@@ -6,7 +6,8 @@ on:
   pull_request_target:
     types: [opened, reopened, synchronize]
 
-# Approves and merges as localstack-bot (a code owner), never GITHUB_TOKEN.
+# gh runs with the localstack-bot token, so GITHUB_TOKEN needs no access.
+# The bot is a code owner, so its approval counts; github-actions[bot]'s wouldn't.
 permissions: {}
 
 jobs:
