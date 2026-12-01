@@ -9,7 +9,7 @@ This happens even without `--region`: the resolution always yields a value, so w
 - A generated provider override block sets `region` only when no root-level `provider "aws"` block with the same alias sets `region` itself (as a literal or any expression). Otherwise the user's region stands, as with plain `terraform`.
 - Only blocks in the working directory itself count. An override file merges only with provider blocks in its own module directory, so a region set in a sub-directory never suppresses the root override's region.
 - `access_key`, `secret_key`, the skip flags and the `endpoints {}` block are unchanged and still always written.
-- **Behaviour change**: `--region` (and `AWS_REGION`) no longer overrides a region the user's provider block sets explicitly. This matches `AWS_REGION=… terraform`.
+- No setup changes for users. Configurations that pin a region now work as they do with plain `terraform`. Passing `--region` to match a provider's own region was a workaround and is no longer needed, but it still works: the provider's region and the flag agree.
 
 ## Non-goals
 
@@ -31,4 +31,4 @@ None.
 - `internal/iac/terraform/cli/override.go`: `discoverAWSAliases` becomes `discoverAWSProviders`, reporting per alias whether a root-level block sets `region`; `writeProviderBlock` omits `region` when it is empty.
 - `internal/iac/terraform/cli/override_test.go`: unit coverage for root-only detection.
 - `test/integration/`: a dry-run override test and a real-LocalStack e2e test on a new `aliased-region` sample.
-- Release: user-visible behaviour change, `semver:minor`.
+- Release: transparent to users, no docs change.

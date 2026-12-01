@@ -16,4 +16,4 @@
 ## 4. Verify
 
 - [x] 4.1 Apply the sample with the built binary against a running LocalStack: the default topic is in `eu-central-1`, the aliased one in `us-east-1`.
-- [ ] 4.2 `make lint` and `make test-integration` in a credentialed environment (the e2e test needs `LOCALSTACK_AUTH_TOKEN`).
+- [x] 4.2 `make lint` and `make test-integration` in a credentialed environment (the e2e test needs `LOCALSTACK_AUTH_TOKEN`).
