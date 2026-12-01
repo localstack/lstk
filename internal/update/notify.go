@@ -63,8 +63,8 @@ func checkQuietlyWithVersion(ctx context.Context, githubToken string, currentVer
 	return current, latestVer, true
 }
 
-// NotifyUpdate reports updated when the prompt installed a new lstk. The
-// caller must then hand over to it with Rerun, as the success message says.
+// NotifyUpdate returns true when the user installed an update. The caller
+// should then call Rerun.
 func NotifyUpdate(ctx context.Context, sink output.Sink, opts NotifyOptions) (updated bool) {
 	return notifyUpdateWithVersion(ctx, sink, opts, version.Version(), fetchLatestVersion)
 }

@@ -414,8 +414,7 @@ port = "4566"    # Host port
 		defer cancel()
 
 		cmd := exec.CommandContext(ctx, updateBinary, "--config", configFile)
-		// The start carries on with the new version after the update; an
-		// unreachable daemon ends it right after.
+		// Unreachable Docker ends the start that follows the update.
 		cmd.Env = append(env.Without(env.AuthToken).With(env.AuthToken, "fake-token").With(env.APIEndpoint, mockServer.URL), unreachableDockerHost)
 
 		p := startCmdInPTY(t, ctx, cmd)
@@ -436,10 +435,8 @@ port = "4566"    # Host port
 	})
 }
 
-// Choosing "Update now" at the start prompt must carry on with the user's
-// command on the new version instead of asking them to run it again
-// (DEVX-1467). The release serves the faketool as the new lstk, so the test
-// can see how it was run.
+// After "Update now", lstk runs the same command on the new version. The
+// release serves the faketool as the new lstk to record how it was run.
 func TestUpdatePromptRerunsCommandOnNewVersion(t *testing.T) {
 	t.Parallel()
 	ctx := testContext(t)
@@ -448,9 +445,8 @@ func TestUpdatePromptRerunsCommandOnNewVersion(t *testing.T) {
 	lstkBin := filepath.Join(t.TempDir(), binaryName)
 	buildLstkWithVersion(t, ctx, "0.0.1", lstkBin)
 
-	// The faketool reads "<its path>.fakecfg", so this only takes effect once
-	// the update has put the faketool at lstk's path. The old lstk also runs
-	// the new one to flush telemetry on exit; that call must not be recorded.
+	// Used once the update puts the faketool at lstk's path. The telemetry
+	// flush on exit also runs it, so that call is skipped.
 	record := filepath.Join(t.TempDir(), "rerun.txt")
 	fakeCfg, err := json.Marshal(fakeToolConfig{
 		Cases:         []fakeToolCase{{Args: []string{"__flush-telemetry"}}},

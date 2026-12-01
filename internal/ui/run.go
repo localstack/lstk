@@ -68,8 +68,7 @@ func Run(parentCtx context.Context, runOpts RunOptions) error {
 		}
 	}()
 
-	// Set before the goroutine sends on runErrCh, so reading it after the
-	// receive is race-free.
+	// Safe to read after receiving from runErrCh.
 	var updated bool
 	go func() {
 		var err error
@@ -167,8 +166,7 @@ func Run(parentCtx context.Context, runOpts RunOptions) error {
 		return runErr
 	}
 
-	// Run only once the TUI has given the terminal back, so the new lstk can
-	// start its own.
+	// Runs after the TUI exits, so the new lstk gets the terminal.
 	if updated {
 		return update.Rerun(parentCtx)
 	}
