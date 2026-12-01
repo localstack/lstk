@@ -1,0 +1,28 @@
+name: Dependabot Auto-merge
+
+on:
+  # Runs main's copy with repo secrets. Never check out or run PR code here.
+  # zizmor: ignore[dangerous-triggers] only calls gh on the PR, never checks out PR code
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+
+# gh runs with the localstack-bot token, so GITHUB_TOKEN needs no access.
+# The bot is a code owner, so its approval counts; github-actions[bot]'s wouldn't.
+permissions: {}
+
+jobs:
+  auto-merge:
+    name: Approve and enable auto-merge
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'localstack/lstk'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ secrets.GH_TOKEN_OPEN_NEW_PR }}
+      PR_URL: ${{ github.event.pull_request.html_url }}
+    steps:
+      - name: Approve
+        run: gh pr review "$PR_URL" --approve
+
+      # Merges once the main ruleset's required checks pass.
+      - name: Enable auto-merge
+        run: gh pr merge "$PR_URL" --auto --squash
