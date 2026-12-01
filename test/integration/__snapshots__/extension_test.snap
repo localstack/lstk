@@ -52,7 +52,7 @@ Options:
 
 Learn more:
   Documentation  https://docs.localstack.cloud/aws/developer-tools/running-localstack/lstk/
-  AI agents      https://www.localstack.cloud/.well-known/agents.md
+  AI agents      https://www.localstack.cloud/agents.md
 ---
 
 [TestExtensionEndpointOmittedWhenNoRuntime_1]
@@ -119,7 +119,7 @@ Options:
 
 Learn more:
   Documentation  https://docs.localstack.cloud/aws/developer-tools/running-localstack/lstk/
-  AI agents      https://www.localstack.cloud/.well-known/agents.md
+  AI agents      https://www.localstack.cloud/agents.md
 ---
 
 [TestExtensionHelpMissingDescriptionsFileDegrades_1]
@@ -173,7 +173,7 @@ Options:
 
 Learn more:
   Documentation  https://docs.localstack.cloud/aws/developer-tools/running-localstack/lstk/
-  AI agents      https://www.localstack.cloud/.well-known/agents.md
+  AI agents      https://www.localstack.cloud/agents.md
 ---
 
 [TestExtensionSelfAuthorizationRefusesWithoutToken_1]

@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	agentsMDURL         = "https://www.localstack.cloud/.well-known/agents.md"
+	agentsMDURL         = "https://www.localstack.cloud/agents.md"
 	aiWorkflowsDocsURL  = "https://docs.localstack.cloud/aws/getting-started/ai-workflows/"
 	aiAgentGuideHeading = "Build with your favorite AI agent"
 )

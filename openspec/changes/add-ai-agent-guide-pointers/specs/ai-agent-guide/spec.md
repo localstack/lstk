@@ -6,7 +6,7 @@ After a successful login, the system SHALL print, below `Login successful.`, a b
 ```
 Build with your favorite AI agent
 • Paste this prompt into your agent:
-  Set up LocalStack using https://www.localstack.cloud/.well-known/agents.md
+  Set up LocalStack using https://www.localstack.cloud/agents.md
 • Guide: https://docs.localstack.cloud/aws/getting-started/ai-workflows/
 ```
 
@@ -36,28 +36,28 @@ When `lstk login` runs non-interactively with no existing login, it SHALL fail w
 
 #### Scenario: Agent runs login without a token
 - **WHEN** `lstk login --non-interactive` runs with no token set or stored
-- **THEN** it exits 1 and the output contains `login requires an interactive terminal`, `LOCALSTACK_AUTH_TOKEN`, and `https://www.localstack.cloud/.well-known/agents.md`
+- **THEN** it exits 1 and the output contains `login requires an interactive terminal`, `LOCALSTACK_AUTH_TOKEN`, and `https://www.localstack.cloud/agents.md`
 
 ### Requirement: Missing-token start errors point at agent setup
 When a non-interactive `lstk start` or bare `lstk` fails because no auth token is available, the `authentication required` error SHALL list as next steps setting `LOCALSTACK_AUTH_TOKEN` and the agents guide URL. An interactive start's login failures SHALL NOT carry these next steps.
 
 #### Scenario: Agent starts without a token
 - **WHEN** `lstk start --non-interactive` runs with no token set or stored
-- **THEN** it exits 1 and the output contains `authentication required` and `https://www.localstack.cloud/.well-known/agents.md`
+- **THEN** it exits 1 and the output contains `authentication required` and `https://www.localstack.cloud/agents.md`
 
 ### Requirement: AI agents pointer in JSON start output
 The `--json` envelope of `lstk start` and bare `lstk` SHALL carry `data.agentsGuide` set to the agents guide URL, since JSON mode drops the plain-text summary lines.
 
 #### Scenario: JSON start against a running emulator
 - **WHEN** `lstk start --non-interactive --json` finds the AWS emulator already running
-- **THEN** `data.agentsGuide` is `https://www.localstack.cloud/.well-known/agents.md`
+- **THEN** `data.agentsGuide` is `https://www.localstack.cloud/agents.md`
 
 ### Requirement: AI agents pointer in status
-The running-emulator summary of `lstk status` SHALL end with `• AI agents: https://www.localstack.cloud/.well-known/agents.md`, for Docker-managed emulators and `--endpoint-url` targets alike.
+The running-emulator summary of `lstk status` SHALL end with `• AI agents: https://www.localstack.cloud/agents.md`, for Docker-managed emulators and `--endpoint-url` targets alike.
 
 #### Scenario: Status of an external endpoint
 - **WHEN** `lstk --endpoint-url <url> status` reaches a running AWS emulator
-- **THEN** stdout contains `• AI agents: https://www.localstack.cloud/.well-known/agents.md`
+- **THEN** stdout contains `• AI agents: https://www.localstack.cloud/agents.md`
 
 ### Requirement: Learn more section in root help
 Root `lstk --help` SHALL end with a `Learn more:` section listing `Documentation` (the lstk docs URL) and `AI agents` (the agents guide URL), and the root command's long description (rendered by `lstk docs`) SHALL include both links. Subcommand help SHALL NOT carry the section.
@@ -74,8 +74,8 @@ The Homebrew cask SHALL carry caveats with the same prompt and guide link as the
 - **THEN** the config, including `homebrew_casks.caveats`, validates
 
 ### Requirement: AI agents pointer in the start summary
-Every successful emulator start that prints the start summary (`• Endpoint`, `• Web app`) SHALL also print `• AI agents: https://www.localstack.cloud/.well-known/agents.md` as the last summary line, in interactive and non-interactive mode alike. It SHALL NOT be a `> Tip:` line and SHALL NOT affect which tip is shown.
+Every successful emulator start that prints the start summary (`• Endpoint`, `• Web app`) SHALL also print `• AI agents: https://www.localstack.cloud/agents.md` as the last summary line, in interactive and non-interactive mode alike. It SHALL NOT be a `> Tip:` line and SHALL NOT affect which tip is shown.
 
 #### Scenario: Non-interactive start against a running emulator
 - **WHEN** `lstk start --non-interactive` finds the AWS emulator already running
-- **THEN** stdout contains `• AI agents: https://www.localstack.cloud/.well-known/agents.md`, and does not contain the post-login guide block
+- **THEN** stdout contains `• AI agents: https://www.localstack.cloud/agents.md`, and does not contain the post-login guide block

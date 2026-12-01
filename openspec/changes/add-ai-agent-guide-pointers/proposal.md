@@ -1,6 +1,6 @@
 ## Why
 
-LocalStack publishes a setup guide for AI coding agents at https://www.localstack.cloud/.well-known/agents.md (install, authenticate, start, MCP server, skills), and a human-facing page at https://docs.localstack.cloud/aws/getting-started/ai-workflows/. Nothing in lstk's own output points at either, so neither a human setting up an agent nor an agent driving lstk is likely to find them (DEVX-1461).
+LocalStack publishes a setup guide for AI coding agents at https://www.localstack.cloud/agents.md (install, authenticate, start, MCP server, skills), and a human-facing page at https://docs.localstack.cloud/aws/getting-started/ai-workflows/. Nothing in lstk's own output points at either, so neither a human setting up an agent nor an agent driving lstk is likely to find them (DEVX-1461).
 
 ## What Changes
 

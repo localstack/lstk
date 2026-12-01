@@ -285,7 +285,7 @@ Codes: `NETWORK_ERROR` (GitHub API unreachable), `UPDATE_EXTERNALLY_MANAGED` (th
     "version": "3.9.0",
     "alreadyRunning": false,
     "persistence": false,
-    "agentsGuide": "https://www.localstack.cloud/.well-known/agents.md"
+    "agentsGuide": "https://www.localstack.cloud/agents.md"
   },
   "warnings": [],
   "error": null

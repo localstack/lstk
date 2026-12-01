@@ -13,7 +13,7 @@ import (
 var ErrNotLoggedIn = errors.New("not logged in")
 
 // AgentsGuideURL is LocalStack's setup guide written for AI coding agents to follow.
-const AgentsGuideURL = "https://www.localstack.cloud/.well-known/agents.md"
+const AgentsGuideURL = "https://www.localstack.cloud/agents.md"
 
 const aiWorkflowsDocsURL = "https://docs.localstack.cloud/aws/getting-started/ai-workflows/"
 
