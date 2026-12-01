@@ -68,11 +68,14 @@ func Run(parentCtx context.Context, runOpts RunOptions) error {
 		}
 	}()
 
+	// Safe to read after receiving from runErrCh.
+	var updated bool
 	go func() {
 		var err error
 		defer func() { runErrCh <- err }()
 		sink := output.NewTUISink(programSender{p: p})
 		if update.NotifyUpdate(ctx, sink, runOpts.NotifyOptions) {
+			updated = true
 			p.Send(headerLabelMsg{})
 			p.Send(runDoneMsg{})
 			return
@@ -161,6 +164,11 @@ func Run(parentCtx context.Context, runOpts RunOptions) error {
 	runErr := <-runErrCh
 	if runErr != nil && !errors.Is(runErr, context.Canceled) {
 		return runErr
+	}
+
+	// Runs after the TUI exits, so the new lstk gets the terminal.
+	if updated {
+		return update.Rerun(parentCtx)
 	}
 
 	return nil
