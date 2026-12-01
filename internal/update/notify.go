@@ -63,11 +63,13 @@ func checkQuietlyWithVersion(ctx context.Context, githubToken string, currentVer
 	return current, latestVer, true
 }
 
-func NotifyUpdate(ctx context.Context, sink output.Sink, opts NotifyOptions) (exitAfter bool) {
+// NotifyUpdate reports updated when the prompt installed a new lstk. The
+// caller must then hand over to it with Rerun, as the success message says.
+func NotifyUpdate(ctx context.Context, sink output.Sink, opts NotifyOptions) (updated bool) {
 	return notifyUpdateWithVersion(ctx, sink, opts, version.Version(), fetchLatestVersion)
 }
 
-func notifyUpdateWithVersion(ctx context.Context, sink output.Sink, opts NotifyOptions, currentVersion string, fetch versionFetcher) (exitAfter bool) {
+func notifyUpdateWithVersion(ctx context.Context, sink output.Sink, opts NotifyOptions, currentVersion string, fetch versionFetcher) (updated bool) {
 	if !opts.CheckEnabled {
 		return false
 	}
@@ -106,7 +108,7 @@ func updateNote(current, latest, manager string) output.MessageEvent {
 	return output.MessageEvent{Severity: output.SeverityNote, Text: text}
 }
 
-func promptAndUpdate(ctx context.Context, sink output.Sink, opts NotifyOptions, current, latest string, info InstallInfo) (exitAfter bool) {
+func promptAndUpdate(ctx context.Context, sink output.Sink, opts NotifyOptions, current, latest string, info InstallInfo) (updated bool) {
 	releaseNotesURL := fmt.Sprintf("https://github.com/%s/releases/latest", githubRepo)
 
 	sink.Emit(output.MessageEvent{Severity: output.SeverityNote, Text: fmt.Sprintf("New lstk version available! %s → %s", current, latest)})
@@ -154,7 +156,7 @@ func promptAndUpdate(ctx context.Context, sink output.Sink, opts NotifyOptions, 
 			sink.Emit(output.MessageEvent{Severity: output.SeverityWarning, Text: fmt.Sprintf("Update failed: %v", err)})
 			return false
 		}
-		sink.Emit(output.MessageEvent{Severity: output.SeveritySuccess, Text: fmt.Sprintf("Updated to %s — please re-run your command.", latest)})
+		sink.Emit(output.MessageEvent{Severity: output.SeveritySuccess, Text: fmt.Sprintf("Updated to %s. Continuing with the new version.", latest)})
 		return true
 	case "r":
 		return false

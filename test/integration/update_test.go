@@ -414,16 +414,19 @@ port = "4566"    # Host port
 		defer cancel()
 
 		cmd := exec.CommandContext(ctx, updateBinary, "--config", configFile)
-		cmd.Env = env.Without(env.AuthToken).With(env.AuthToken, "fake-token").With(env.APIEndpoint, mockServer.URL)
+		// The start carries on with the new version after the update; an
+		// unreachable daemon ends it right after.
+		cmd.Env = append(env.Without(env.AuthToken).With(env.AuthToken, "fake-token").With(env.APIEndpoint, mockServer.URL), unreachableDockerHost)
 
 		p := startCmdInPTY(t, ctx, cmd)
 		p.waitForOutput("New lstk version available", "update notification prompt should appear")
 		p.write("u")
 
 		out, err := p.wait()
-		require.NoError(t, err, "update should succeed: %s", out)
 		assert.Contains(t, out, "New lstk version available")
 		assert.Contains(t, out, "Updated to")
+		assert.Contains(t, out, "Docker is not available", "the start should carry on after the update")
+		requireExitCode(t, 1, err)
 
 		// Verify the binary was actually replaced
 		verCmd := exec.CommandContext(ctx, updateBinary, "--version")
@@ -431,6 +434,60 @@ port = "4566"    # Host port
 		require.NoError(t, err)
 		assert.NotContains(t, string(verOut), "0.0.1", "binary should no longer be the old version")
 	})
+}
+
+// Choosing "Update now" at the start prompt must carry on with the user's
+// command on the new version instead of asking them to run it again
+// (DEVX-1467). The release serves the faketool as the new lstk, so the test
+// can see how it was run.
+func TestUpdatePromptRerunsCommandOnNewVersion(t *testing.T) {
+	t.Parallel()
+	ctx := testContext(t)
+
+	binaryName := execName("lstk")
+	lstkBin := filepath.Join(t.TempDir(), binaryName)
+	buildLstkWithVersion(t, ctx, "0.0.1", lstkBin)
+
+	// The faketool reads "<its path>.fakecfg", so this only takes effect once
+	// the update has put the faketool at lstk's path. The old lstk also runs
+	// the new one to flush telemetry on exit; that call must not be recorded.
+	record := filepath.Join(t.TempDir(), "rerun.txt")
+	fakeCfg, err := json.Marshal(fakeToolConfig{
+		Cases:         []fakeToolCase{{Args: []string{"__flush-telemetry"}}},
+		RecordFile:    record,
+		RecordContent: "{args}\n{env:LSTK_CHECK_FOR_UPDATE_ON_STARTUP:-unset}",
+		ExitCode:      3,
+	})
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(lstkBin+".fakecfg", fakeCfg, 0o644))
+
+	fakeBin, err := buildFakeTool()
+	require.NoError(t, err)
+	newBytes, err := os.ReadFile(fakeBin)
+	require.NoError(t, err)
+	archive := packageReleaseArchive(t, binaryName, newBytes)
+	sum := sha256.Sum256(archive)
+	assetName := releaseAssetName("0.0.2")
+	manifest := fmt.Sprintf("%s  %s\n", hex.EncodeToString(sum[:]), assetName)
+	srv := mockGitHubReleaseServer(t, "v0.0.2", map[string][]byte{
+		"checksums.txt": []byte(manifest),
+		assetName:       archive,
+	})
+
+	configFile := writeConfigWithCLI(t, `check_for_update_on_startup = true`)
+	cmd := exec.CommandContext(ctx, lstkBin, "--config", configFile, "start")
+	cmd.Env = append(mockGitHubEnv(t, srv), unreachableDockerHost)
+
+	p := startCmdInPTY(t, ctx, cmd)
+	p.waitForOutput("Update lstk to latest version?", "the update prompt should appear")
+	p.write("u")
+	out, err := p.wait()
+
+	recorded, readErr := os.ReadFile(record)
+	require.NoError(t, readErr, "the new version should run after the update; output:\n%s", out)
+	assert.Equal(t, "--config "+configFile+" start\nfalse", string(recorded),
+		"the new version should run the same command, without checking for updates again")
+	requireExitCode(t, 3, err)
 }
 
 func npmPlatformPackage() string {

@@ -68,11 +68,15 @@ func Run(parentCtx context.Context, runOpts RunOptions) error {
 		}
 	}()
 
+	// Set before the goroutine sends on runErrCh, so reading it after the
+	// receive is race-free.
+	var updated bool
 	go func() {
 		var err error
 		defer func() { runErrCh <- err }()
 		sink := output.NewTUISink(programSender{p: p})
 		if update.NotifyUpdate(ctx, sink, runOpts.NotifyOptions) {
+			updated = true
 			p.Send(headerLabelMsg{})
 			p.Send(runDoneMsg{})
 			return
@@ -161,6 +165,12 @@ func Run(parentCtx context.Context, runOpts RunOptions) error {
 	runErr := <-runErrCh
 	if runErr != nil && !errors.Is(runErr, context.Canceled) {
 		return runErr
+	}
+
+	// Run only once the TUI has given the terminal back, so the new lstk can
+	// start its own.
+	if updated {
+		return update.Rerun(parentCtx)
 	}
 
 	return nil
