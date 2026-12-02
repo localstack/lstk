@@ -226,7 +226,7 @@ func TestExecEnvSetsEndpointURL(t *testing.T) {
 }
 
 func TestExecEnvDropsServiceSpecificEndpoints(t *testing.T) {
-	base := []string{"AWS_ENDPOINT_URL_S3=https://s3.amazonaws.com", "aws_endpoint_url_sts=https://sts.amazonaws.com", "AWS_ENDPOINT_URLX=keep", "HOME=/h"}
+	base := []string{"AWS_ENDPOINT_URL_S3=http://s3.example.test:4566", "aws_endpoint_url_sts=http://sts.example.test:4566", "AWS_ENDPOINT_URLX=keep", "HOME=/h"}
 	env := execEnv(base, ExecOptions{EndpointURL: "http://localhost:4566", Account: "test"})
 	assert.False(t, hasKey(env, "AWS_ENDPOINT_URL_S3"))
 	assert.False(t, hasKey(env, "aws_endpoint_url_sts"))
@@ -234,5 +234,5 @@ func TestExecEnvDropsServiceSpecificEndpoints(t *testing.T) {
 	assert.Contains(t, env, "HOME=/h")
 
 	help := execEnv(base, ExecOptions{Account: "test"})
-	assert.Contains(t, help, "AWS_ENDPOINT_URL_S3=https://s3.amazonaws.com", "the help path resolves no endpoint")
+	assert.Contains(t, help, "AWS_ENDPOINT_URL_S3=http://s3.example.test:4566", "the help path resolves no endpoint")
 }

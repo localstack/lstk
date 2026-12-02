@@ -483,8 +483,8 @@ func TestAWSCommandExportsEndpointURLToChild(t *testing.T) {
 			}
 			e := env.With(env.DisableEvents, "1").With("PATH", fakeDir).WithHome(home).
 				With("AWS_IGNORE_CONFIGURED_ENDPOINT_URLS", "true").
-				With("AWS_ENDPOINT_URL_S3", "https://s3.amazonaws.com").
-				With("AWS_ENDPOINT_URL_CLOUDFORMATION", "https://cloudformation.us-east-1.amazonaws.com")
+				With("AWS_ENDPOINT_URL_S3", "http://s3.example.test:4566").
+				With("AWS_ENDPOINT_URL_CLOUDFORMATION", "http://cloudformation.example.test:4566")
 			e = append(e, unreachableDockerHost)
 
 			stdout, stderr, err := runLstk(t, testContext(t), t.TempDir(), e,
