@@ -12,7 +12,7 @@ LocalStack publishes a setup guide for AI coding agents at https://www.localstac
 - Point at agents.md from the other places agents look: the missing-token error of a non-interactive start, and a `Learn more:` section (docs and agents guide) on root `lstk --help` / `lstk docs`.
 - At install time: a README section (also the npm package page). No Homebrew cask caveats: `brew upgrade` shows them on every upgrade, and lstk releases weekly. No npm postinstall message: npm 7+ hides lifecycle script output unless the script fails, and many installs skip scripts entirely.
 
-Considered and not taken: a `data.agentsGuide` field in `lstk start --json` (a fixed docs URL is not a fact about the emulator, and would stay in schema version 1 for good), a line in the `lstk status` summary (status reports the emulator's state, and the line repeated for each running emulator), a footer on root `lstk --help`, a tip shown only when `internal/caller` detects an agent, and an "Agent guide" action on every error. The browser page shown after login belongs to the web app, so a panel there is a web-app change, out of scope here.
+Considered and not taken: a `data.agentsGuide` field in `lstk start --json` (a fixed docs URL is not a fact about the emulator, and would stay in schema version 1 for good), a line in the `lstk status` summary (status reports the emulator's state, and the line repeated for each running emulator), a tip shown only when `internal/caller` detects an agent, and an "Agent guide" action on every error. The browser page shown after login belongs to the web app, so a panel there is a web-app change, out of scope here.
 
 ## Capabilities
 
