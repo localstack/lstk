@@ -1,6 +1,8 @@
 package integration_test
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -32,6 +34,20 @@ func TestNonInteractiveLoginWhenAlreadyLoggedInShowsAgentGuide(t *testing.T) {
 	assertAIAgentGuide(t, stdout)
 }
 
+func TestNonInteractiveLoginWithStoredTokenShowsAgentGuide(t *testing.T) {
+	t.Parallel()
+	tmpHome := t.TempDir()
+	tokenDir := filepath.Join(tmpHome, ".config", "lstk")
+	require.NoError(t, os.MkdirAll(tokenDir, 0700))
+	require.NoError(t, os.WriteFile(filepath.Join(tokenDir, "auth-token"), []byte("stored-token"), 0600))
+	e := env.Environ(testEnvWithHome(tmpHome, "")).Without(env.AuthToken)
+
+	stdout, stderr, err := runLstk(t, testContext(t), "", e, "login", "--non-interactive")
+	require.NoError(t, err, "login with a stored token should succeed non-interactively: %s", stderr)
+	assert.Contains(t, stdout, "You're already logged in")
+	assertAIAgentGuide(t, stdout)
+}
+
 func TestNonInteractiveFlagFailsWithoutToken(t *testing.T) {
 	requireDocker(t)
 	cleanup()
@@ -60,4 +76,5 @@ func TestRootNonInteractiveFlagFailsWithoutToken(t *testing.T) {
 	require.Error(t, err, "expected lstk --non-interactive to fail with no auth token")
 	requireExitCode(t, 1, err)
 	assert.Contains(t, out, "authentication required: set LOCALSTACK_AUTH_TOKEN or run in interactive mode")
+	assert.Contains(t, out, agentsMDURL, "bare lstk shares start's missing-token error")
 }
