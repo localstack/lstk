@@ -499,3 +499,36 @@ func TestAWSCommandExportsEndpointURLToChild(t *testing.T) {
 		})
 	}
 }
+
+// S3's endpoint rules send Multi-Region Access Point ARNs to s3-global.amazonaws.com
+// even with --endpoint-url set, so lstk aws must make the CLI refuse them (DEVX-1346).
+func TestAWSCommandDisablesMultiRegionAccessPoints(t *testing.T) {
+	t.Parallel()
+	srv := awsHealthServer(t)
+	t.Cleanup(srv.Close)
+
+	fakeDir := writeFakeTool(t, "aws", fakeToolConfig{
+		Stdout: []string{"AWS_S3_DISABLE_MULTIREGION_ACCESS_POINTS={env:AWS_S3_DISABLE_MULTIREGION_ACCESS_POINTS-<unset>}"},
+	})
+
+	for _, tc := range []struct {
+		name        string
+		withProfile bool
+	}{{"no profile", false}, {"localstack profile", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			home := t.TempDir()
+			if tc.withProfile {
+				writeAWSProfile(t, home)
+			}
+			e := env.With(env.DisableEvents, "1").With("PATH", fakeDir).WithHome(home).
+				With("AWS_S3_DISABLE_MULTIREGION_ACCESS_POINTS", "false")
+			e = append(e, unreachableDockerHost)
+
+			stdout, stderr, err := runLstk(t, testContext(t), t.TempDir(), e,
+				"--endpoint-url", srv.URL, "aws", "s3api", "list-objects-v2", "--bucket", "arn:aws:s3::123456789012:accesspoint/x.mrap")
+			require.NoError(t, err, "stderr: %s", stderr)
+			assert.Contains(t, stdout, "AWS_S3_DISABLE_MULTIREGION_ACCESS_POINTS=true")
+		})
+	}
+}

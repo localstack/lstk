@@ -189,9 +189,7 @@ func execEnv(base []string, opts ExecOptions) []string {
 // Helper clients (e.g. in `lambda-web deploy`) ignore --endpoint-url. "false" also
 // overrides ignore_configured_endpoint_urls in ~/.aws/config. AWS_ENDPOINT_URL_<SERVICE>
 // outranks AWS_ENDPOINT_URL, so those are dropped (DEVX-1347); a services section in
-// the config file ranks below AWS_ENDPOINT_URL and needs nothing. S3 routes
-// Multi-Region Access Point ARNs to s3-global.amazonaws.com whatever the endpoint,
-// so the CLI is told to refuse them (DEVX-1346).
+// the config file ranks below AWS_ENDPOINT_URL and needs nothing.
 func setEndpoint(env *[]string, endpointURL string) {
 	if endpointURL == "" {
 		return
@@ -199,6 +197,7 @@ func setEndpoint(env *[]string, endpointURL string) {
 	removeServiceEndpoints(env)
 	set(env, "AWS_ENDPOINT_URL", endpointURL)
 	set(env, "AWS_IGNORE_CONFIGURED_ENDPOINT_URLS", "false")
+	// S3 sends MRAP ARNs to s3-global.amazonaws.com whatever the endpoint (DEVX-1346).
 	set(env, "AWS_S3_DISABLE_MULTIREGION_ACCESS_POINTS", "true")
 }
 

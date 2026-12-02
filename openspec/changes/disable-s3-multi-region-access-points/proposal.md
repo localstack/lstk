@@ -34,5 +34,5 @@ None.
 
 - `internal/awscli/exec.go`: the endpoint setup also sets `AWS_S3_DISABLE_MULTIREGION_ACCESS_POINTS=true`.
 - `internal/awscli/exec_test.go`: unit coverage for both credential paths and the help path.
-- `test/integration/aws_cmd_test.go`: `TestAWSCommandDisablesMultiRegionAccessPoints`, with and without the `localstack` profile.
+- `test/integration/endpoint_url_test.go`: `TestAWSCommandDisablesMultiRegionAccessPoints`, with and without the `localstack` profile.
 - Release: an MRAP call through `lstk aws` now fails locally instead of going to AWS. No docs change.
