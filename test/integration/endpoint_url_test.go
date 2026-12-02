@@ -469,6 +469,8 @@ func TestAWSCommandExportsEndpointURLToChild(t *testing.T) {
 			"ENDPOINT:{arg2}",
 			"AWS_ENDPOINT_URL={env:AWS_ENDPOINT_URL-<unset>}",
 			"AWS_IGNORE_CONFIGURED_ENDPOINT_URLS={env:AWS_IGNORE_CONFIGURED_ENDPOINT_URLS-<unset>}",
+			"AWS_ENDPOINT_URL_S3={env:AWS_ENDPOINT_URL_S3-<unset>}",
+			"AWS_ENDPOINT_URL_CLOUDFORMATION={env:AWS_ENDPOINT_URL_CLOUDFORMATION-<unset>}",
 		},
 	})
 
@@ -480,7 +482,9 @@ func TestAWSCommandExportsEndpointURLToChild(t *testing.T) {
 				writeAWSProfile(t, home)
 			}
 			e := env.With(env.DisableEvents, "1").With("PATH", fakeDir).WithHome(home).
-				With("AWS_IGNORE_CONFIGURED_ENDPOINT_URLS", "true")
+				With("AWS_IGNORE_CONFIGURED_ENDPOINT_URLS", "true").
+				With("AWS_ENDPOINT_URL_S3", "https://s3.amazonaws.com").
+				With("AWS_ENDPOINT_URL_CLOUDFORMATION", "https://cloudformation.us-east-1.amazonaws.com")
 			e = append(e, unreachableDockerHost)
 
 			stdout, stderr, err := runLstk(t, testContext(t), t.TempDir(), e,
@@ -489,6 +493,9 @@ func TestAWSCommandExportsEndpointURLToChild(t *testing.T) {
 			assert.Contains(t, stdout, "ENDPOINT:"+srv.URL)
 			assert.Contains(t, stdout, "AWS_ENDPOINT_URL="+srv.URL)
 			assert.Contains(t, stdout, "AWS_IGNORE_CONFIGURED_ENDPOINT_URLS=false")
+			// The aws CLI ranks a service-specific endpoint above AWS_ENDPOINT_URL (DEVX-1347).
+			assert.Contains(t, stdout, "AWS_ENDPOINT_URL_S3=<unset>")
+			assert.Contains(t, stdout, "AWS_ENDPOINT_URL_CLOUDFORMATION=<unset>")
 		})
 	}
 }
