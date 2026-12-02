@@ -31,6 +31,8 @@ func TestAWSCommandRefusesRealAWSEndpointAndProfile(t *testing.T) {
 		{"endpoint china partition", []string{"s3", "ls", "--endpoint-url", "https://s3.cn-north-1.amazonaws.com.cn"}, "--endpoint-url points at real AWS"},
 		{"endpoint dualstack domain", []string{"sqs", "list-queues", "--endpoint-url", "https://sqs.us-east-1.api.aws"}, "--endpoint-url points at real AWS"},
 		{"endpoint upper case host", []string{"sqs", "list-queues", "--endpoint-url", "https://SQS.US-EAST-1.AMAZONAWS.COM"}, "--endpoint-url points at real AWS"},
+		{"endpoint aws host without scheme", []string{"sqs", "list-queues", "--endpoint-url", "sqs.us-east-1.amazonaws.com"}, "--endpoint-url points at real AWS"},
+		{"endpoint ip address without port", []string{"sqs", "list-queues", "--endpoint-url", "https://52.94.0.1"}, "--endpoint-url needs a port for an IP address"},
 		{"profile", []string{"sqs", "list-queues", "--profile", "prod"}, "only --profile localstack is supported"},
 		{"profile prefix", []string{"--pro", "prod", "sqs", "list-queues"}, "only --profile localstack is supported"},
 		{"profile shortest prefix with equals", []string{"s3api", "list-objects-v2", "--bucket", "b", "--p=prod"}, "only --profile localstack is supported"},
@@ -69,7 +71,7 @@ func TestAWSCommandAllowsNonAWSEndpoints(t *testing.T) {
 	}{
 		{"local emulator", []string{"--endpoint-url", "http://localhost:4566", "s3", "ls"}},
 		{"emulator under its own hostname", []string{"s3", "ls", "--endpoint-url", "https://localstack.internal.example.com:4566"}},
-		{"ip address", []string{"s3", "ls", "--endpoint-url", "http://203.0.113.5:4566"}},
+		{"ip address with port", []string{"s3", "ls", "--endpoint-url", "http://203.0.113.5:4566"}},
 		{"lookalike host", []string{"s3", "ls", "--endpoint-url", "https://amazonaws.com.example.com"}},
 		{"suffix without a dot boundary", []string{"s3", "ls", "--endpoint-url", "https://notamazonaws.com"}},
 		{"command option sharing a letter with profile", []string{"s3api", "list-objects-v2", "--bucket", "b", "--prefix", "logs/"}},

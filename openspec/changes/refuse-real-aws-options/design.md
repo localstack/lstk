@@ -29,7 +29,7 @@ The ideal is that no request from `lstk aws` can reach AWS. Only a network-level
 
 ### Refuse `--endpoint-url` only when it points at AWS
 
-Allowing only the endpoint lstk resolved would break callers who run LocalStack under another hostname. So the rule is a denylist: a host equal to, or a subdomain of, an AWS partition DNS suffix is refused, and anything else passes through. The suffixes come from botocore's partition data and are kept as a fixed list in `internal/awscli`, so the check doesn't depend on which CLI is installed. IP addresses are allowed: an AWS IP can't be reached over TLS without `--no-verify-ssl`. Values with no parseable host are left to the CLI, which rejects them itself.
+Allowing only the endpoint lstk resolved would break callers who run LocalStack under another hostname. So the rule is a denylist: a host equal to, or a subdomain of, an AWS partition DNS suffix is refused, and anything else passes through. The suffixes come from botocore's partition data and are kept as a fixed list in `internal/awscli`, so the check doesn't depend on which CLI is installed. An IP address is allowed only with an explicit port: a bare IP could be an AWS address, while an emulator is always reached on a port such as 4566. A value without a scheme is read as a host (`s3.amazonaws.com` is refused like `https://s3.amazonaws.com`). An empty value or a missing one is left to the CLI, which rejects it before sending anything (`Bad value for --endpoint-url "": scheme is missing`).
 
 **Alternative considered: refuse every post-command `--endpoint-url`.** Rejected: it breaks scripts that pass the emulator's own address redundantly, and LocalStack under other hostnames.
 

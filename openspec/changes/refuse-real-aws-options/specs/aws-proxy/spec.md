@@ -2,7 +2,7 @@
 
 ### Requirement: Options that reach real AWS are refused
 
-Before starting the `aws` subprocess, on every path including help, the system SHALL refuse a `--profile` option other than `--profile localstack`, and an `--endpoint-url` option whose host is an AWS partition domain or a subdomain of one. Any `--` prefix of either name counts, in `--opt value` and `--opt=value` forms, anywhere in the arguments. The refusal is an lstk error with exit code 1 that says `lstk aws` only targets LocalStack.
+Before starting the `aws` subprocess, on every path including help, the system SHALL refuse a `--profile` option other than `--profile localstack`, and an `--endpoint-url` option whose host is an AWS partition domain, a subdomain of one, or an IP address without a port. Any `--` prefix of either name counts, in `--opt value` and `--opt=value` forms, anywhere in the arguments. The refusal is an lstk error with exit code 1 that says `lstk aws` only targets LocalStack.
 
 #### Scenario: An AWS endpoint is refused, abbreviated or not
 
@@ -16,8 +16,18 @@ Before starting the `aws` subprocess, on every path including help, the system S
 
 #### Scenario: Other endpoints pass through
 
-- **WHEN** the `--endpoint-url` host is not an AWS domain, for example `localhost`, `localstack.internal.example.com`, an IP address, or `amazonaws.com.example.com`
+- **WHEN** the `--endpoint-url` host is not an AWS domain, for example `localhost`, `localstack.internal.example.com`, an IP address with a port such as `http://203.0.113.5:4566`, or `amazonaws.com.example.com`
 - **THEN** lstk forwards it to the `aws` binary unchanged
+
+#### Scenario: An IP address without a port is refused
+
+- **WHEN** the user runs `lstk aws s3 ls --endpoint-url https://52.94.0.1`
+- **THEN** lstk exits 1 with an error asking for the emulator's port, and does not start the `aws` binary
+
+#### Scenario: An AWS host without a scheme is refused
+
+- **WHEN** the user runs `lstk aws sqs list-queues --endpoint-url sqs.us-east-1.amazonaws.com`
+- **THEN** lstk refuses the command, as it would for `https://sqs.us-east-1.amazonaws.com`
 
 #### Scenario: A profile is refused, abbreviated or not
 

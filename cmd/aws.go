@@ -46,7 +46,7 @@ Supported environment variables:
   AWS_ENDPOINT_URL      Same as LSTK_ENDPOINT_URL (lower precedence if both are set)
   AWS_ACCESS_KEY_ID     Fallback for --account
 
-lstk aws only targets LocalStack: it refuses a --profile other than localstack, and an --endpoint-url that points at an AWS domain, before running the AWS CLI.
+lstk aws only targets LocalStack: it refuses a --profile other than localstack, and an --endpoint-url that points at an AWS domain or at an IP address without a port, before running the AWS CLI.
 
 Run 'lstk setup aws' to configure the LocalStack AWS profile for use with CLI and SDKs.
 
@@ -244,6 +244,14 @@ func emitRealAWSOptionError(sink output.Sink, refused awscli.RefusedOption) erro
 			Actions: []output.ErrorAction{
 				{Label: "Select a LocalStack account:", Value: "lstk aws --account <12-digit id> ..."},
 				{Label: "Configure the LocalStack AWS profile:", Value: "lstk setup aws"},
+			},
+		}
+	} else if refused.NoPort {
+		ev = output.ErrorEvent{
+			Title: fmt.Sprintf("--endpoint-url needs a port for an IP address (%s): lstk aws only targets LocalStack", refused.Host),
+			Actions: []output.ErrorAction{
+				{Label: "Add the emulator's port:", Value: "--endpoint-url http://<ip>:4566"},
+				{Label: "Use the emulator lstk found:", Value: "remove --endpoint-url"},
 			},
 		}
 	} else {
