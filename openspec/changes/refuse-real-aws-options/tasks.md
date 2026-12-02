@@ -6,7 +6,8 @@
 ## 2. Failing tests first (red)
 
 - [x] 2.1 Add `TestAWSCommandRefusesRealAWSEndpointAndProfile`: AWS endpoints (prefixes, `=` form, China and dual-stack domains, upper case) and profiles (prefixes, `=` form, help path) exit 1 without starting the CLI. Confirmed failing on all 11 cases.
-- [x] 2.2 Add `TestAWSCommandAllowsNonAWSEndpoints`: localhost, another hostname, an IP with a port, lookalike hosts, and `--prefix` reach the CLI unchanged. Inputs the CLI rejects itself (empty or missing values, `--profiles`, `-p`, scheme-less non-AWS hosts) have no cases of their own.
+- [x] 2.2 Add `TestAWSCommandAllowsNonAWSEndpoints`: localhost, another hostname, an IP with a port, lookalike hosts, and `--prefix` reach the CLI unchanged. Inputs the CLI rejects itself (empty or missing values, `--profiles`, `-p`, values without a scheme) have no cases of their own.
+- [x] 2.3 Add `TestAWSCommandSchemelessEndpointIsRejectedByTheCLI`: with the real AWS CLI, `s3.amazonaws.com`, `sqs.us-east-1.amazonaws.com:443` and `52.94.0.1` are rejected by the CLI, and no request reaches the emulator or a recording proxy standing in for AWS. Confirmed failing while lstk refused them itself.
 
 ## 3. Implementation (green)
 
@@ -16,7 +17,7 @@
 
 ## 4. Unit coverage
 
-- [x] 4.1 `TestFindRealAWSOption`: the `localstack` profile (exact name, either form, followed by another profile), partition domains, trailing dot, single-letter prefix, first refusal wins, bare `--` (which the CLI accepts), AWS host without a scheme, IPs with and without a port (v4 and v6), lookalikes.
+- [x] 4.1 `TestFindRealAWSOption`: the `localstack` profile (exact name, either form, followed by another profile), partition domains, trailing dot, single-letter prefix, first refusal wins, bare `--` (which the CLI accepts), IPs with and without a port (v4 and v6), lookalikes.
 
 ## 5. Verify
 

@@ -1,7 +1,11 @@
 package integration_test
 
 import (
+	"net/http"
+	"net/http/httptest"
+	"os/exec"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/localstack/lstk/test/integration/env"
@@ -31,7 +35,6 @@ func TestAWSCommandRefusesRealAWSEndpointAndProfile(t *testing.T) {
 		{"endpoint china partition", []string{"s3", "ls", "--endpoint-url", "https://s3.cn-north-1.amazonaws.com.cn"}, "--endpoint-url points at real AWS"},
 		{"endpoint dualstack domain", []string{"sqs", "list-queues", "--endpoint-url", "https://sqs.us-east-1.api.aws"}, "--endpoint-url points at real AWS"},
 		{"endpoint upper case host", []string{"sqs", "list-queues", "--endpoint-url", "https://SQS.US-EAST-1.AMAZONAWS.COM"}, "--endpoint-url points at real AWS"},
-		{"endpoint aws host without scheme", []string{"sqs", "list-queues", "--endpoint-url", "sqs.us-east-1.amazonaws.com"}, "--endpoint-url points at real AWS"},
 		{"endpoint ip address without port", []string{"sqs", "list-queues", "--endpoint-url", "https://52.94.0.1"}, "--endpoint-url needs a port for an IP address"},
 		{"profile", []string{"sqs", "list-queues", "--profile", "prod"}, "only --profile localstack is supported"},
 		{"profile prefix", []string{"--pro", "prod", "sqs", "list-queues"}, "only --profile localstack is supported"},
@@ -90,4 +93,50 @@ func TestAWSCommandAllowsNonAWSEndpoints(t *testing.T) {
 			assert.Contains(t, stdout, "INVOKED ARGS:"+strings.Join(tc.args, " "))
 		})
 	}
+}
+
+// lstk leaves a scheme-less --endpoint-url to the AWS CLI, which rejects it before
+// sending anything. A recording proxy stands in for AWS to prove no request leaves.
+func TestAWSCommandSchemelessEndpointIsRejectedByTheCLI(t *testing.T) {
+	t.Parallel()
+	if _, err := exec.LookPath("aws"); err != nil {
+		t.Skip("aws CLI not installed")
+	}
+
+	var mu sync.Mutex
+	var seen []string
+	record := func(who string, next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if !strings.HasPrefix(r.URL.Path, "/_localstack/") {
+				mu.Lock()
+				seen = append(seen, who+" "+r.Method+" "+r.Host)
+				mu.Unlock()
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+	emulator := httptest.NewServer(record("emulator", awsHealthHandler()))
+	t.Cleanup(emulator.Close)
+	proxy := httptest.NewServer(record("proxy", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+	})))
+	t.Cleanup(proxy.Close)
+
+	for _, value := range []string{"s3.amazonaws.com", "sqs.us-east-1.amazonaws.com:443", "52.94.0.1"} {
+		t.Run(value, func(t *testing.T) {
+			e := env.With(env.DisableEvents, "1").WithHome(t.TempDir()).
+				With("HTTPS_PROXY", proxy.URL).With("HTTP_PROXY", proxy.URL).With("NO_PROXY", "127.0.0.1")
+			e = append(e, unreachableDockerHost)
+
+			stdout, stderr, err := runLstk(t, testContext(t), t.TempDir(), e,
+				"--endpoint-url", emulator.URL, "aws", "sqs", "list-queues", "--endpoint-url", value)
+			require.Error(t, err)
+			out := stdout + stderr
+			assert.Contains(t, out, value, "the AWS CLI's own error names the value")
+			assert.NotContains(t, out, "lstk aws only targets LocalStack", "the AWS CLI rejects it, not lstk")
+		})
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	assert.Empty(t, seen, "no request may reach the emulator or the proxy")
 }

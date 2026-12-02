@@ -24,10 +24,10 @@ Before starting the `aws` subprocess, on every path including help, the system S
 - **WHEN** the user runs `lstk aws s3 ls --endpoint-url https://52.94.0.1`
 - **THEN** lstk exits 1 with an error asking for the emulator's port, and does not start the `aws` binary
 
-#### Scenario: An AWS host without a scheme is refused
+#### Scenario: A value without a scheme is left to the AWS CLI
 
 - **WHEN** the user runs `lstk aws sqs list-queues --endpoint-url sqs.us-east-1.amazonaws.com`
-- **THEN** lstk refuses the command, as it would for `https://sqs.us-east-1.amazonaws.com`
+- **THEN** lstk forwards it, and the AWS CLI rejects it without sending a request to the emulator or to AWS
 
 #### Scenario: A profile is refused, abbreviated or not
 

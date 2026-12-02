@@ -15,7 +15,7 @@ The AWS CLI accepts any unambiguous prefix of an option name, so `--endp`, `--e=
 - Any `--` prefix of either name counts, in `--opt value` and `--opt=value` forms, anywhere in the arguments, including on the help path.
 - The refusal is lstk's own error, exit code 1. For an endpoint it suggests dropping the option or `lstk --endpoint-url <url> aws …`; for a profile it suggests `--account` or `lstk setup aws`.
 - An `--endpoint-url` that is an IP address without a port is refused too: a bare IP could be an AWS address, and an emulator always has a port.
-- A value without a scheme is read as a host, so `s3.amazonaws.com` is refused like `https://s3.amazonaws.com`.
+- A value without a scheme, such as `s3.amazonaws.com`, is left to the AWS CLI, which rejects it before sending anything.
 - An `--endpoint-url` pointing anywhere else (another hostname, an IP address with a port) is still forwarded unchanged, because people run LocalStack under their own hostnames.
 - `lstk aws --help` mentions the rule.
 

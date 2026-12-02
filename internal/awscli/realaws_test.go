@@ -21,10 +21,7 @@ func TestFindRealAWSOption(t *testing.T) {
 		{"single letter prefix", []string{"--e", "https://s3.amazonaws.com"}, RefusedOption{Option: "--endpoint-url", Host: "s3.amazonaws.com"}, true},
 		{"profile", []string{"s3", "ls", "--profile", "prod"}, RefusedOption{Option: "--profile"}, true},
 		{"other profile name case", []string{"--profile", "LocalStack"}, RefusedOption{Option: "--profile"}, true},
-		{"aws host without scheme", []string{"--endpoint-url", "s3.amazonaws.com"}, RefusedOption{Option: "--endpoint-url", Host: "s3.amazonaws.com"}, true},
-		{"aws host with port, no scheme", []string{"--e=sqs.us-east-1.amazonaws.com:443"}, RefusedOption{Option: "--endpoint-url", Host: "sqs.us-east-1.amazonaws.com"}, true},
 		{"ip address without port", []string{"--endpoint-url", "http://52.94.0.1"}, RefusedOption{Option: "--endpoint-url", Host: "52.94.0.1", NoPort: true}, true},
-		{"ip address without port or scheme", []string{"--endpoint-url", "52.94.0.1"}, RefusedOption{Option: "--endpoint-url", Host: "52.94.0.1", NoPort: true}, true},
 		{"ipv6 address without port", []string{"--endpoint-url", "https://[2600:1f18::1]"}, RefusedOption{Option: "--endpoint-url", Host: "2600:1f18::1", NoPort: true}, true},
 		{"first refusal wins", []string{"--p", "x", "--endpoint-url", "https://s3.amazonaws.com"}, RefusedOption{Option: "--profile"}, true},
 

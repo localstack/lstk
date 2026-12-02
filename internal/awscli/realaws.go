@@ -69,11 +69,8 @@ func FindRealAWSOption(args []string) (RefusedOption, bool) {
 
 // refuseEndpoint reports an endpoint whose host is an AWS domain or a subdomain
 // of one, or an IP address without an explicit port. A value without a scheme
-// is read as a host, so `s3.amazonaws.com` counts too.
+// has no host here; the AWS CLI rejects it before sending anything.
 func refuseEndpoint(endpoint string) (RefusedOption, bool) {
-	if !strings.Contains(endpoint, "://") {
-		endpoint = "https://" + endpoint
-	}
 	u, err := url.Parse(endpoint)
 	if err != nil {
 		return RefusedOption{}, false
