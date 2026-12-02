@@ -20,7 +20,7 @@ When `lstk aws` resolves an emulator endpoint, the system SHALL remove from the 
 
 #### Scenario: A service-specific endpoint variable is removed
 
-- **WHEN** the environment sets `AWS_ENDPOINT_URL_S3=https://s3.amazonaws.com` and the user runs `lstk aws s3 cp s3://a/b s3://c/d --source-region us-west-2` against an emulator
+- **WHEN** the environment sets `AWS_ENDPOINT_URL_S3=http://s3.example.test:4566` and the user runs `lstk aws s3 cp s3://a/b s3://c/d --source-region us-west-2` against an emulator
 - **THEN** the `aws` subprocess does not receive `AWS_ENDPOINT_URL_S3`, and the helper client for the source bucket reaches the emulator
 
 #### Scenario: The localstack profile path behaves the same
