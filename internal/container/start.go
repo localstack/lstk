@@ -92,8 +92,19 @@ func Start(ctx context.Context, rt runtime.Runtime, sink output.Sink, opts Start
 	if err != nil {
 		return result, err
 	}
+	emitAgentsGuidePointer(sink, result.Type, interactive)
 	emitPostStartTip(ctx, sink, result.Type, opts.FirstRun, interactive, opts.DetectorTips, opts.Logger)
 	return result, nil
+}
+
+// emitAgentsGuidePointer ends a non-interactive start summary with the agents
+// guide, where agents and CI read it. Interactive runs get it as a rotating tip
+// instead (tips.Select), so people don't see the same link on every start.
+func emitAgentsGuidePointer(sink output.Sink, emulatorType config.EmulatorType, interactive bool) {
+	if interactive || emulatorType == "" {
+		return
+	}
+	sink.Emit(output.MessageEvent{Severity: output.SeveritySecondary, Text: "• AI agents: " + auth.AgentsGuideURL})
 }
 
 // emit a start-up tip to help educate the user on what they might do next.
@@ -138,7 +149,11 @@ func start(ctx context.Context, rt runtime.Runtime, sink output.Sink, opts Start
 	if token == "" && NeedsAuthToken(ctx, rt, opts) {
 		token, err = a.GetToken(ctx)
 		if err != nil {
-			sink.Emit(output.ErrorEvent{Title: err.Error(), Code: output.ErrAuthRequired})
+			ev := output.ErrorEvent{Title: err.Error(), Code: output.ErrAuthRequired}
+			if !interactive { // interactive errors here are browser-login failures, not a missing token
+				ev.Actions = []output.ErrorAction{auth.AgentsGuideAction()}
+			}
+			sink.Emit(ev)
 			return StartResult{}, output.NewSilentError(err)
 		}
 	}
@@ -226,7 +241,11 @@ func startOnce(ctx context.Context, rt runtime.Runtime, sink output.Sink, opts S
 		// Fail closed if the image no longer qualifies, e.g. removed since start().
 		if token == "" && !bundledLicense {
 			err := errors.New("authentication required: set LOCALSTACK_AUTH_TOKEN or run lstk login")
-			sink.Emit(output.ErrorEvent{Title: err.Error(), Code: output.ErrAuthRequired})
+			ev := output.ErrorEvent{Title: err.Error(), Code: output.ErrAuthRequired}
+			if !interactive {
+				ev.Actions = []output.ErrorAction{auth.AgentsGuideAction()}
+			}
+			sink.Emit(ev)
 			return StartResult{}, output.NewSilentError(err)
 		}
 		healthPath, err := c.HealthPath()

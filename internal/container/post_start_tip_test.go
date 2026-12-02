@@ -49,3 +49,32 @@ func TestEmitPostStartPointers_EmitsNoTip(t *testing.T) {
 		require.NotContains(t, out.String(), "> Tip:", "%s pointers block emitted a tip", emulatorType)
 	}
 }
+
+// The guide line is for agents and CI, which read the non-interactive summary.
+func TestEmitAgentsGuidePointer_NonInteractiveOnly(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		emulatorType config.EmulatorType
+		interactive  bool
+		want         bool
+	}{
+		{"non-interactive start", config.EmulatorAWS, false, true},
+		{"interactive start", config.EmulatorAWS, true, false},
+		{"nothing started", "", false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var out bytes.Buffer
+			emitAgentsGuidePointer(output.NewPlainSink(&out), tc.emulatorType, tc.interactive)
+
+			assert.Equal(t, tc.want, strings.Contains(out.String(), "• AI agents: https://www.localstack.cloud/agents.md\n"))
+		})
+	}
+}
+
+// Both modes share the pointers block, so it must not carry the guide line.
+func TestEmitPostStartPointers_LeavesOutAgentsGuide(t *testing.T) {
+	var out bytes.Buffer
+	emitPostStartPointers(output.NewPlainSink(&out), config.EmulatorAWS, "localhost.localstack.cloud:4566", "https://app.localstack.cloud/", false)
+
+	assert.NotContains(t, out.String(), "AI agents")
+}

@@ -3,9 +3,12 @@ package output
 import (
 	"encoding/json"
 	"errors"
+	"maps"
+	"slices"
 	"testing"
 
 	"github.com/localstack/lstk/internal/snap"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -336,4 +339,19 @@ func TestSlugify(t *testing.T) {
 			t.Errorf("slugify(%q) = %q, want %q", label, got, want)
 		}
 	}
+}
+
+// start's data describes the started emulator only (docs/structured-output.md).
+func TestEnvelopeSink_StartDataHoldsOnlyEmulatorFacts(t *testing.T) {
+	t.Parallel()
+
+	sink := NewEnvelopeSink(FormatJSON)
+	sink.Emit(EmulatorStartedEvent{Type: "aws", Container: "localstack-aws", Endpoint: "http://localhost:4566", Version: "3.9.0"})
+	envelope := sink.Result("start", nil)
+
+	raw, err := json.Marshal(envelope.Data)
+	require.NoError(t, err)
+	var data map[string]any
+	require.NoError(t, json.Unmarshal(raw, &data))
+	assert.ElementsMatch(t, []string{"emulator", "container", "endpoint", "version", "alreadyRunning", "persistence"}, slices.Collect(maps.Keys(data)))
 }

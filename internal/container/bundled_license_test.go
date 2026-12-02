@@ -152,3 +152,54 @@ func TestStartOnce_FailsClosedWithoutTokenForNonBundledImage(t *testing.T) {
 	assert.True(t, output.IsSilent(err))
 	assert.Contains(t, out.String(), "authentication required")
 }
+
+// The title already says to set LOCALSTACK_AUTH_TOKEN, so the only next step is
+// the agents guide, and only where no browser login can run.
+func TestStartOnce_MissingTokenPointsAtAgentsGuideOnlyWhenNonInteractive(t *testing.T) {
+	for _, interactive := range []bool{false, true} {
+		ctrl := gomock.NewController(t)
+		mockRT := runtime.NewMockRuntime(ctrl)
+		mockRT.EXPECT().ImageEnv(gomock.Any(), offlineImage).Return(nil, errors.New("no such image"))
+
+		opts := StartOptions{
+			Containers:    []config.ContainerConfig{{Type: config.EmulatorAWS, Port: "4566"}},
+			ImageOverride: offlineImage,
+			Logger:        log.Nop(),
+			Telemetry:     telemetry.New("", true),
+		}
+		sink := output.NewEnvelopeSink(output.FormatJSON)
+		_, err := startOnce(context.Background(), mockRT, sink, opts, interactive, "", filepath.Join(t.TempDir(), "license.json"), false)
+
+		env := sink.Result("start", err)
+		require.NotNil(t, env.Error)
+		if interactive {
+			assert.Empty(t, env.Error.Actions)
+			continue
+		}
+		assert.Equal(t, []output.EnvelopeAction{{ID: "setting-up-an-ai-agent", Command: "https://www.localstack.cloud/agents.md"}}, env.Error.Actions)
+	}
+}
+
+func TestStart_NonInteractiveMissingTokenPointsAtAgentsGuide(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", "")
+	ctrl := gomock.NewController(t)
+	mockRT := runtime.NewMockRuntime(ctrl)
+	mockRT.EXPECT().IsHealthy(gomock.Any()).Return(nil)
+	mockRT.EXPECT().ImageEnv(gomock.Any(), offlineImage).Return(nil, errors.New("no such image")).AnyTimes()
+
+	opts := StartOptions{
+		Containers:       []config.ContainerConfig{{Type: config.EmulatorAWS, Port: "4566"}},
+		ImageOverride:    offlineImage,
+		ForceFileKeyring: true,
+		Logger:           log.Nop(),
+		Telemetry:        telemetry.New("", true),
+	}
+	sink := output.NewEnvelopeSink(output.FormatJSON)
+	_, err := start(context.Background(), mockRT, sink, opts, false)
+
+	env := sink.Result("start", err)
+	require.NotNil(t, env.Error)
+	assert.Equal(t, output.ErrAuthRequired, env.Error.Code)
+	assert.Equal(t, []output.EnvelopeAction{{ID: "setting-up-an-ai-agent", Command: "https://www.localstack.cloud/agents.md"}}, env.Error.Actions)
+}

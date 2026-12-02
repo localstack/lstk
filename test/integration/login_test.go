@@ -154,6 +154,7 @@ func TestDeviceFlowSuccess(t *testing.T) {
 	assert.Contains(t, out, "Auth request confirmed")
 	assert.Contains(t, out, "Fetching license token")
 	assert.Contains(t, out, "Login successful")
+	assertAIAgentGuide(t, out)
 
 	// Verify token was stored in keyring
 	storedToken, err := GetAuthTokenFromKeyring()
@@ -192,6 +193,7 @@ func TestDeviceFlowFailure_RequestNotConfirmed(t *testing.T) {
 	assert.Contains(t, out, "Waiting for authorization")
 	assert.Contains(t, out, "Checking if auth request is confirmed")
 	assert.Contains(t, out, "auth request not confirmed")
+	assert.NotContains(t, out, aiAgentGuideHeading, "the AI agent guide is only for a successful login")
 
 	// Verify no token was stored in keyring
 	_, err = GetAuthTokenFromKeyring()
@@ -207,9 +209,11 @@ func TestLoginShortCircuitsWhenEnvTokenSet(t *testing.T) {
 	out, err := runLstkInPTY(t, testContext(t), environ, "login")
 	require.NoError(t, err, "login should succeed when env token is set: %s", out)
 	requireExitCode(t, 0, err)
-	assert.Contains(t, out, "You're already logged in")
+	assert.Contains(t, out, "Using LOCALSTACK_AUTH_TOKEN from the environment")
+	assert.NotContains(t, out, "You're already logged in", "lstk never checked the env token, so it must not claim a login")
 	assert.NotContains(t, out, "Opening browser")
 	assert.NotContains(t, out, "Waiting for authorization")
+	assertAIAgentGuide(t, out)
 }
 
 func TestLoginShortCircuitsWhenStoredTokenExists(t *testing.T) {
@@ -228,6 +232,7 @@ func TestLoginShortCircuitsWhenStoredTokenExists(t *testing.T) {
 	assert.Contains(t, out, "You're already logged in")
 	assert.NotContains(t, out, "Opening browser")
 	assert.NotContains(t, out, "Waiting for authorization")
+	assertAIAgentGuide(t, out)
 }
 
 // TestDefaultTestEnvironmentDoesNotOpenARealBrowser pins installNoopBrowserLauncher:

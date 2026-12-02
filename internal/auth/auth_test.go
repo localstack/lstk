@@ -136,3 +136,32 @@ func TestRelogin_FailsWhenLoginNotAllowed(t *testing.T) {
 
 	assert.ErrorContains(t, err, "authentication required")
 }
+
+// lstk start logs in through GetToken too; the agent guide belongs to `lstk login` only.
+func TestGetToken_LoginDoesNotPrintAgentGuide(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	mockStorage := NewMockAuthTokenStorage(ctrl)
+	mockLogin := NewMockLoginProvider(ctrl)
+
+	var texts []string
+	auth := &Auth{
+		tokenStorage: mockStorage,
+		login:        mockLogin,
+		sink: output.SinkFunc(func(e output.Event) {
+			if m, ok := e.(output.MessageEvent); ok {
+				texts = append(texts, m.Text)
+			}
+		}),
+		allowLogin: true,
+	}
+
+	mockStorage.EXPECT().GetAuthToken().Return("", nil)
+	mockLogin.EXPECT().Login(gomock.Any()).Return("fresh-token", nil)
+	mockStorage.EXPECT().SetAuthToken("fresh-token").Return(nil)
+
+	_, err := auth.GetToken(context.Background())
+
+	assert.NoError(t, err)
+	assert.Contains(t, texts, "Login successful.")
+	assert.NotContains(t, strings.Join(texts, "\n"), AgentsGuideURL)
+}

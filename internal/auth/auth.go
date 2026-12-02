@@ -12,6 +12,11 @@ import (
 
 var ErrNotLoggedIn = errors.New("not logged in")
 
+// AgentsGuideURL is LocalStack's setup guide written for AI coding agents to follow.
+const AgentsGuideURL = "https://www.localstack.cloud/agents.md"
+
+const aiWorkflowsDocsURL = "https://docs.localstack.cloud/aws/getting-started/ai-workflows/"
+
 type Auth struct {
 	tokenStorage    AuthTokenStorage
 	login           LoginProvider
@@ -113,6 +118,26 @@ func (a *Auth) loginAndStore(ctx context.Context) (string, error) {
 	a.sink.Emit(output.AuthCompleteEvent{})
 	a.sink.Emit(output.MessageEvent{Severity: output.SeveritySuccess, Text: "Login successful."})
 	return token, nil
+}
+
+// AIAgentGuide is the block `lstk login` shows after a login, or when one is
+// already in place, the way other CLIs' post-login pages point at agent setup.
+// Not shown for the login inside `lstk start`, where it would sit right before
+// the emulator picker. Lines stay within 80 columns.
+func AIAgentGuide() []output.MessageEvent {
+	return []output.MessageEvent{
+		{Severity: output.SeverityInfo, Text: ""},
+		{Severity: output.SeverityInfo, Text: "Build with your favorite AI agent"},
+		{Severity: output.SeveritySecondary, Text: "• Paste this prompt into your agent:"},
+		{Severity: output.SeverityInfo, Text: "  Set up LocalStack using " + AgentsGuideURL},
+		{Severity: output.SeveritySecondary, Text: "• Guide: " + aiWorkflowsDocsURL},
+	}
+}
+
+// AgentsGuideAction is the next step for a missing login where no browser
+// login can run. The agents guide's headless setup covers getting a token.
+func AgentsGuideAction() output.ErrorAction {
+	return output.ErrorAction{Label: "Setting up an AI agent?", Value: AgentsGuideURL}
 }
 
 // Logout removes the stored auth token from the keyring
