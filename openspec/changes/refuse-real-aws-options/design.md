@@ -39,7 +39,7 @@ lstk can't tell whether a profile only holds LocalStack credentials without pars
 
 `--profile localstack` is allowed, matched exactly because profile names are case-sensitive. People used to `aws --profile localstack` would otherwise hit the error for the one profile lstk itself writes. It adds no trust lstk doesn't already extend: lstk selects that profile automatically through `AWS_PROFILE` without checking its contents, and its `endpoint_url` is outranked by lstk's `--endpoint-url` and `AWS_ENDPOINT_URL`. Naming it on the command line does drop the environment credential provider, so `--account` has no effect alongside it, as plain `aws --profile` would behave.
 
-What lstk does not check is whether the `localstack` profile has been edited to hold a real credential source (`credential_process`, `role_arn`, `sso_*`). That applies equally to the automatic `AWS_PROFILE` path, and is left out of this change.
+What lstk does not check is whether the `localstack` profile has been edited to hold a real credential source (`credential_process`, `role_arn`, `sso_*`). That applies equally to the automatic `AWS_PROFILE` path, and is left to DEVX-1471.
 
 ### Match every `--` prefix, anywhere, both forms
 
