@@ -46,6 +46,8 @@ Supported environment variables:
   AWS_ENDPOINT_URL      Same as LSTK_ENDPOINT_URL (lower precedence if both are set)
   AWS_ACCESS_KEY_ID     Fallback for --account
 
+lstk aws only targets LocalStack: it refuses --profile, and an --endpoint-url that points at an AWS domain, before running the AWS CLI.
+
 Run 'lstk setup aws' to configure the LocalStack AWS profile for use with CLI and SDKs.
 
 Tab completion of AWS services, operations and parameters comes from the AWS CLI itself, and is enabled by 'lstk completion <shell>' along with the rest of lstk's completion.
@@ -145,6 +147,11 @@ Examples:
 				return emitValidationError(sink, err)
 			}
 
+			// Checked before the help short-circuit too, so the rule has no exceptions.
+			if refused, ok := awscli.FindRealAWSOption(awsArgs); ok {
+				return emitRealAWSOptionError(sink, refused)
+			}
+
 			// --help/-h never contacts LocalStack, so it runs directly without
 			// requiring Docker or a running emulator (DEVX-1002).
 			if awscli.IsHelp(awsArgs) {
@@ -227,4 +234,27 @@ Examples:
 			}, stdout, stderr, awsArgs)
 		},
 	}
+}
+
+func emitRealAWSOptionError(sink output.Sink, refused awscli.RefusedOption) error {
+	var ev output.ErrorEvent
+	if refused.Option == "--profile" {
+		ev = output.ErrorEvent{
+			Title: "--profile is not supported: lstk aws only targets LocalStack, and a profile can sign with real AWS credentials",
+			Actions: []output.ErrorAction{
+				{Label: "Select a LocalStack account:", Value: "lstk aws --account <12-digit id> ..."},
+				{Label: "Configure the LocalStack AWS profile:", Value: "lstk setup aws"},
+			},
+		}
+	} else {
+		ev = output.ErrorEvent{
+			Title: fmt.Sprintf("--endpoint-url points at real AWS (%s): lstk aws only targets LocalStack", refused.Host),
+			Actions: []output.ErrorAction{
+				{Label: "Use the emulator lstk found:", Value: "remove --endpoint-url"},
+				{Label: "Target another emulator:", Value: "lstk --endpoint-url <url> aws ..."},
+			},
+		}
+	}
+	sink.Emit(ev)
+	return output.NewSilentError(fmt.Errorf("refused %s", refused.Option))
 }
