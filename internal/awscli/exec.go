@@ -197,6 +197,8 @@ func setEndpoint(env *[]string, endpointURL string) {
 	removeServiceEndpoints(env)
 	set(env, "AWS_ENDPOINT_URL", endpointURL)
 	set(env, "AWS_IGNORE_CONFIGURED_ENDPOINT_URLS", "false")
+	// S3 sends MRAP ARNs to s3-global.amazonaws.com whatever the endpoint (DEVX-1346).
+	set(env, "AWS_S3_DISABLE_MULTIREGION_ACCESS_POINTS", "true")
 }
 
 // removeServiceEndpoints matches case-insensitively because Windows environment

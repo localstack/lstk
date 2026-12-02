@@ -433,7 +433,7 @@ func TestEndpointURLWrongTypeErrorNamesEmulatorOnce(t *testing.T) {
 		{"aws", snowflake.URL, []string{"aws", "s3", "ls"}, "lstk aws requires the AWS emulator, but the endpoint at %s is a LocalStack Snowflake Emulator"},
 		{"terraform", snowflake.URL, []string{"terraform", "plan"}, "lstk terraform requires the AWS emulator, but the endpoint at %s is a LocalStack Snowflake Emulator"},
 		{"sam", snowflake.URL, []string{"sam", "deploy"}, "lstk sam requires the AWS emulator, but the endpoint at %s is a LocalStack Snowflake Emulator"},
-		{"az", aws.URL, []string{"--config", azureConfigWithSetupMarker(t), "az", "group", "list"},"lstk az requires the Azure emulator, but the endpoint at %s is a LocalStack AWS Emulator"},
+		{"az", aws.URL, []string{"--config", azureConfigWithSetupMarker(t), "az", "group", "list"}, "lstk az requires the Azure emulator, but the endpoint at %s is a LocalStack AWS Emulator"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -496,6 +496,39 @@ func TestAWSCommandExportsEndpointURLToChild(t *testing.T) {
 			// The aws CLI ranks a service-specific endpoint above AWS_ENDPOINT_URL (DEVX-1347).
 			assert.Contains(t, stdout, "AWS_ENDPOINT_URL_S3=<unset>")
 			assert.Contains(t, stdout, "AWS_ENDPOINT_URL_CLOUDFORMATION=<unset>")
+		})
+	}
+}
+
+// S3's endpoint rules send Multi-Region Access Point ARNs to s3-global.amazonaws.com
+// even with --endpoint-url set, so lstk aws must make the CLI refuse them (DEVX-1346).
+func TestAWSCommandDisablesMultiRegionAccessPoints(t *testing.T) {
+	t.Parallel()
+	srv := awsHealthServer(t)
+	t.Cleanup(srv.Close)
+
+	fakeDir := writeFakeTool(t, "aws", fakeToolConfig{
+		Stdout: []string{"AWS_S3_DISABLE_MULTIREGION_ACCESS_POINTS={env:AWS_S3_DISABLE_MULTIREGION_ACCESS_POINTS-<unset>}"},
+	})
+
+	for _, tc := range []struct {
+		name        string
+		withProfile bool
+	}{{"no profile", false}, {"localstack profile", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			home := t.TempDir()
+			if tc.withProfile {
+				writeAWSProfile(t, home)
+			}
+			e := env.With(env.DisableEvents, "1").With("PATH", fakeDir).WithHome(home).
+				With("AWS_S3_DISABLE_MULTIREGION_ACCESS_POINTS", "false")
+			e = append(e, unreachableDockerHost)
+
+			stdout, stderr, err := runLstk(t, testContext(t), t.TempDir(), e,
+				"--endpoint-url", srv.URL, "aws", "s3api", "list-objects-v2", "--bucket", "arn:aws:s3::123456789012:accesspoint/x.mrap")
+			require.NoError(t, err, "stderr: %s", stderr)
+			assert.Contains(t, stdout, "AWS_S3_DISABLE_MULTIREGION_ACCESS_POINTS=true")
 		})
 	}
 }
