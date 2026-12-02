@@ -71,7 +71,7 @@ The Homebrew cask SHALL carry caveats with the same prompt and guide link as the
 - **THEN** the config, including `homebrew_casks.caveats`, validates
 
 ### Requirement: AI agents pointer in the start summary
-Every successful non-interactive emulator start that prints the start summary (`• Endpoint`, `• Web app`) SHALL also print `• AI agents: https://www.localstack.cloud/agents.md` as the last summary line. An interactive start SHALL NOT print it, so people don't see the same link on every start. It SHALL NOT be a `> Tip:` line and SHALL NOT affect which tip is shown.
+Every successful non-interactive emulator start that prints the start summary (`• Endpoint`, `• Web app`) SHALL also print `• AI agents: https://www.localstack.cloud/agents.md` as the last summary line. An interactive start SHALL NOT print it, so people don't see the same link on every start; it gets the rotating tip below instead. It SHALL NOT be a `> Tip:` line and SHALL NOT affect which tip is shown.
 
 #### Scenario: Non-interactive start against a running emulator
 - **WHEN** `lstk start --non-interactive` finds the AWS emulator already running
@@ -80,3 +80,10 @@ Every successful non-interactive emulator start that prints the start summary (`
 #### Scenario: Interactive start against a running emulator
 - **WHEN** `lstk start` runs in a terminal and finds the AWS emulator already running
 - **THEN** the summary does not contain `• AI agents:`
+
+### Requirement: AI agents tip on interactive starts
+For a known emulator type, the rotating tips of an interactive start SHALL include `> Tip: Use LocalStack with your AI agent: https://www.localstack.cloud/agents.md`. A non-interactive start SHALL NOT pick it, since its summary already ends with the same link. The first-run completion tip still wins on a first run.
+
+#### Scenario: Non-interactive start
+- **WHEN** a non-interactive start picks its tip
+- **THEN** the tip is never the AI agents tip

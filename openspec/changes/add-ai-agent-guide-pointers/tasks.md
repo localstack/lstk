@@ -15,3 +15,4 @@
 - [x] 2.1 Print the guide block from `lstk login` only, not from the login inside `lstk start` (unit test first in `internal/auth`).
 - [x] 2.2 Remove the `• AI agents:` line from the `lstk status` summary (status snapshots restored first).
 - [x] 2.3 Print the `• AI agents:` start line in non-interactive runs only (unit tests first; the Docker integration test also checks an interactive start leaves it out).
+- [x] 2.4 Add an interactive-only AI agents tip to the rotating tips (unit test first in `internal/container/tips`).

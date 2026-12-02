@@ -99,8 +99,8 @@ func Start(ctx context.Context, rt runtime.Runtime, sink output.Sink, opts Start
 }
 
 // emitAgentsGuidePointer ends a non-interactive start summary with the agents
-// guide, where agents and CI read it. Interactive runs leave it out so people
-// don't see the same link on every start.
+// guide, where agents and CI read it. Interactive runs get it as a rotating tip
+// instead (tips.Select), so people don't see the same link on every start.
 func emitAgentsGuidePointer(sink output.Sink, emulatorType config.EmulatorType, interactive bool) {
 	if interactive || emulatorType == "" {
 		return

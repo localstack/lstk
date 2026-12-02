@@ -8,12 +8,17 @@ import (
 	"math/rand/v2"
 	"time"
 
+	"github.com/localstack/lstk/internal/auth"
 	"github.com/localstack/lstk/internal/config"
 	"github.com/localstack/lstk/internal/log"
 )
 
 // completionTip fires on first run, not install.
 const completionTip = "> Tip: Set up tab completion: lstk completion"
+
+// agentsTip is interactive only: a non-interactive start already ends its
+// summary with the same link.
+const agentsTip = "> Tip: Use LocalStack with your AI agent: " + auth.AgentsGuideURL
 
 // Tip is one post-start tip: static text, or a detector that decides at
 // selection time whether it has anything to say.
@@ -66,8 +71,12 @@ func (s selector) selectTip(ctx context.Context, emulatorType config.EmulatorTyp
 	if firstRun && interactive {
 		return completionTip
 	}
+	rotating := rotatingTips(emulatorType)
+	if interactive && len(rotating) > 0 { // known emulator types only
+		rotating = append(rotating, staticTip(agentsTip))
+	}
 	var candidates []Tip
-	for _, t := range append(rotatingTips(emulatorType), detectorTips...) {
+	for _, t := range append(rotating, detectorTips...) {
 		if t.isEligible(emulatorType) {
 			candidates = append(candidates, t)
 		}

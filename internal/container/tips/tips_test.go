@@ -73,7 +73,7 @@ func TestSelectTip_SubsequentRun_ReturnsRotatingTip(t *testing.T) {
 		got := selectTip(config.EmulatorAWS, false, true)
 
 		assert.NotEqual(t, completionTip, got, "the completion tip must not repeat past the first run")
-		assert.Contains(t, rotatingTexts(config.EmulatorAWS), got)
+		assert.Contains(t, append(rotatingTexts(config.EmulatorAWS), agentsTip), got)
 	}
 }
 
@@ -174,4 +174,19 @@ func TestSelect_DetectorTipsYieldExactlyOneTip(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Non-interactive starts already end their summary with the guide line.
+func TestSelectTip_AgentsTipIsInteractiveOnly(t *testing.T) {
+	picked := func(interactive bool) bool {
+		for i := range 10 {
+			if testSelector(i).selectTip(t.Context(), config.EmulatorAWS, false, interactive, nil) == agentsTip {
+				return true
+			}
+		}
+		return false
+	}
+
+	assert.True(t, picked(true), "an interactive start can show the agents tip")
+	assert.False(t, picked(false), "a non-interactive start never shows the agents tip")
 }
