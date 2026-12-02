@@ -616,3 +616,19 @@ func TestSnapshotSaveFeatureUnavailable(t *testing.T) {
 	assert.Contains(t, stdout, "https://www.localstack.cloud/pricing")
 	assert.NotContains(t, stdout+stderr, "status 404")
 }
+
+// Emulators from v2026.9.0 answer an unregistered route with a JSON 404 rather
+// than a bare one, and that shape must get the same error.
+func TestSnapshotSaveFeatureUnavailableCurrentEmulator(t *testing.T) {
+	t.Parallel()
+	srv := mockUnlicensedEmulator(t)
+	dir := t.TempDir()
+
+	stdout, stderr, err := runLstk(t, testContext(t), dir, unlicensedEmulatorEnv(t),
+		"--endpoint-url", srv.URL, "--non-interactive", "snapshot", "save", filepath.Join(dir, "out.snapshot"),
+	)
+	requireExitCode(t, 1, err)
+	assert.Contains(t, stdout, "Snapshots require a paid LocalStack plan")
+	assert.Contains(t, stdout, "https://www.localstack.cloud/pricing")
+	assert.NotContains(t, stdout+stderr, "status 404")
+}

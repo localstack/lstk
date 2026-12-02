@@ -28,6 +28,62 @@ func mockResetServer(t *testing.T, status int) (*httptest.Server, *atomic.Int32)
 	return srv, &calls
 }
 
+// mockUnlicensedEmulator mimics an AWS emulator whose license lacks the paid
+// platform plugins: their /_localstack routes are never registered, so the
+// emulator answers them with its generic JSON 404.
+func mockUnlicensedEmulator(t *testing.T) *httptest.Server {
+	t.Helper()
+	health := awsHealthHandler()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/_localstack/health" {
+			health.ServeHTTP(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte(`{"message": "Not Found"}`))
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func unlicensedEmulatorEnv(t *testing.T) env.Environ {
+	t.Helper()
+	return append(env.Environ(testEnvWithHome(t.TempDir(), "")).With(env.DisableEvents, "1"), unreachableDockerHost)
+}
+
+// TestResetFeatureUnavailable reproduces DEVX-1335: on a plan without state
+// reset, `lstk reset` printed the raw `status 404: {"message": "Not Found"}`.
+func TestResetFeatureUnavailable(t *testing.T) {
+	t.Parallel()
+	srv := mockUnlicensedEmulator(t)
+
+	stdout, stderr, err := runLstk(t, testContext(t), t.TempDir(), unlicensedEmulatorEnv(t),
+		"--endpoint-url", srv.URL, "--non-interactive", "reset", "--force",
+	)
+	requireExitCode(t, 1, err)
+	assert.Contains(t, stdout, "Reset is not available on your LocalStack plan")
+	assert.Contains(t, stdout, "https://www.localstack.cloud/pricing")
+	assert.NotContains(t, stdout+stderr, "status 404")
+	assert.NotContains(t, stdout+stderr, "Not Found")
+}
+
+func TestResetJSONFeatureUnavailable(t *testing.T) {
+	t.Parallel()
+	srv := mockUnlicensedEmulator(t)
+
+	stdout, _, err := runLstk(t, testContext(t), t.TempDir(), unlicensedEmulatorEnv(t),
+		"--endpoint-url", srv.URL, "reset", "--force", "--json",
+	)
+	requireExitCode(t, 1, err)
+
+	envelope := decodeEnvelope(t, stdout)
+	assert.Equal(t, "error", envelope.Status)
+	require.NotNil(t, envelope.Error)
+	assert.Equal(t, "LICENSE_NOT_COVERED", envelope.Error.Code)
+	assert.Equal(t, "AUTH", envelope.Error.Category)
+}
+
 func TestResetSucceedsWithForce(t *testing.T) {
 	requireDocker(t)
 	cleanup()

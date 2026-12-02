@@ -4,15 +4,18 @@ package reset
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/localstack/lstk/internal/config"
 	"github.com/localstack/lstk/internal/container"
 	"github.com/localstack/lstk/internal/output"
 	"github.com/localstack/lstk/internal/runtime"
+	"github.com/localstack/lstk/internal/snapshot"
 )
 
-// StateResetter clears state in the running LocalStack instance.
+// StateResetter clears state in the running LocalStack instance. ResetState
+// returns snapshot.ErrSnapshotFeatureUnavailable when the license lacks state reset.
 type StateResetter interface {
 	ResetState(ctx context.Context, host string) error
 }
@@ -63,6 +66,17 @@ func Reset(ctx context.Context, rt runtime.Runtime, containers []config.Containe
 	}()
 
 	if err := resetter.ResetState(ctx, host); err != nil {
+		if errors.Is(err, snapshot.ErrSnapshotFeatureUnavailable) {
+			sink.Emit(output.ErrorEvent{
+				Title:   "Reset is not available on your LocalStack plan",
+				Summary: "Your plan does not include resetting emulator state.",
+				Actions: []output.ErrorAction{
+					{Label: "Compare plans:", Value: "https://www.localstack.cloud/pricing"},
+				},
+				Code: output.ErrLicenseNotCovered,
+			})
+			return output.NewSilentError(err)
+		}
 		return fmt.Errorf("reset state: %w", err)
 	}
 	return nil
