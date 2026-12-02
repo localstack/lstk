@@ -21,9 +21,13 @@ func TestFindRealAWSOption(t *testing.T) {
 		{"single letter prefix", []string{"--e", "https://s3.amazonaws.com"}, RefusedOption{"--endpoint-url", "s3.amazonaws.com"}, true},
 		{"profile", []string{"s3", "ls", "--profile", "prod"}, RefusedOption{Option: "--profile"}, true},
 		{"profile without value", []string{"s3", "ls", "--profile"}, RefusedOption{Option: "--profile"}, true},
+		{"other profile name case", []string{"--profile", "LocalStack"}, RefusedOption{Option: "--profile"}, true},
 		{"first refusal wins", []string{"--p", "x", "--endpoint-url", "https://s3.amazonaws.com"}, RefusedOption{Option: "--profile"}, true},
 
 		{"no options", []string{"s3", "ls"}, RefusedOption{}, false},
+		{"localstack profile", []string{"s3", "ls", "--profile", "localstack"}, RefusedOption{}, false},
+		{"localstack profile with equals", []string{"--p=localstack", "s3", "ls"}, RefusedOption{}, false},
+		{"localstack profile then another", []string{"--profile", "localstack", "--profile", "prod"}, RefusedOption{Option: "--profile"}, true},
 		{"bare double dash", []string{"--", "s3", "ls"}, RefusedOption{}, false},
 		{"empty equals value", []string{"--endpoint-url="}, RefusedOption{}, false},
 		{"value without scheme", []string{"--endpoint-url", "s3.amazonaws.com"}, RefusedOption{}, false},

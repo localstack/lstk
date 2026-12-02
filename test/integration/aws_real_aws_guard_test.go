@@ -31,10 +31,11 @@ func TestAWSCommandRefusesRealAWSEndpointAndProfile(t *testing.T) {
 		{"endpoint china partition", []string{"s3", "ls", "--endpoint-url", "https://s3.cn-north-1.amazonaws.com.cn"}, "--endpoint-url points at real AWS"},
 		{"endpoint dualstack domain", []string{"sqs", "list-queues", "--endpoint-url", "https://sqs.us-east-1.api.aws"}, "--endpoint-url points at real AWS"},
 		{"endpoint upper case host", []string{"sqs", "list-queues", "--endpoint-url", "https://SQS.US-EAST-1.AMAZONAWS.COM"}, "--endpoint-url points at real AWS"},
-		{"profile", []string{"sqs", "list-queues", "--profile", "prod"}, "--profile is not supported"},
-		{"profile prefix", []string{"--pro", "prod", "sqs", "list-queues"}, "--profile is not supported"},
-		{"profile shortest prefix with equals", []string{"s3api", "list-objects-v2", "--bucket", "b", "--p=prod"}, "--profile is not supported"},
-		{"profile on the help path", []string{"--profile", "prod", "s3", "ls", "help"}, "--profile is not supported"},
+		{"profile", []string{"sqs", "list-queues", "--profile", "prod"}, "only --profile localstack is supported"},
+		{"profile prefix", []string{"--pro", "prod", "sqs", "list-queues"}, "only --profile localstack is supported"},
+		{"profile shortest prefix with equals", []string{"s3api", "list-objects-v2", "--bucket", "b", "--p=prod"}, "only --profile localstack is supported"},
+		{"profile on the help path", []string{"--profile", "prod", "s3", "ls", "help"}, "only --profile localstack is supported"},
+		{"profile name is case-sensitive", []string{"sqs", "list-queues", "--profile", "LocalStack"}, "only --profile localstack is supported"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -73,6 +74,8 @@ func TestAWSCommandAllowsNonAWSEndpoints(t *testing.T) {
 		{"suffix without a dot boundary", []string{"s3", "ls", "--endpoint-url", "https://notamazonaws.com"}},
 		{"command option sharing a letter with profile", []string{"s3api", "list-objects-v2", "--bucket", "b", "--prefix", "logs/"}},
 		{"endpoint without a value", []string{"s3", "ls", "--endpoint-url"}},
+		{"localstack profile", []string{"s3", "ls", "--profile", "localstack"}},
+		{"localstack profile, abbreviated with equals", []string{"--pro=localstack", "s3", "ls"}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

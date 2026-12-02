@@ -16,7 +16,7 @@
 
 ## 4. Unit coverage
 
-- [x] 4.1 `TestFindRealAWSOption`: partition domains, trailing dot, single-letter prefix, first refusal wins, bare `--`, empty value, value without scheme, lookalikes, `--profiles`, single dash.
+- [x] 4.1 `TestFindRealAWSOption`: the `localstack` profile (exact name, either form, followed by another profile), partition domains, trailing dot, single-letter prefix, first refusal wins, bare `--`, empty value, value without scheme, lookalikes, `--profiles`, single dash.
 
 ## 5. Verify
 

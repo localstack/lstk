@@ -2,7 +2,7 @@
 
 ### Requirement: Options that reach real AWS are refused
 
-Before starting the `aws` subprocess, on every path including help, the system SHALL refuse a `--profile` option, and an `--endpoint-url` option whose host is an AWS partition domain or a subdomain of one. Any `--` prefix of either name counts, in `--opt value` and `--opt=value` forms, anywhere in the arguments. The refusal is an lstk error with exit code 1 that says `lstk aws` only targets LocalStack.
+Before starting the `aws` subprocess, on every path including help, the system SHALL refuse a `--profile` option other than `--profile localstack`, and an `--endpoint-url` option whose host is an AWS partition domain or a subdomain of one. Any `--` prefix of either name counts, in `--opt value` and `--opt=value` forms, anywhere in the arguments. The refusal is an lstk error with exit code 1 that says `lstk aws` only targets LocalStack.
 
 #### Scenario: An AWS endpoint is refused, abbreviated or not
 
@@ -23,6 +23,11 @@ Before starting the `aws` subprocess, on every path including help, the system S
 
 - **WHEN** the user runs `lstk aws --pro prod sqs list-queues` or `lstk aws s3api list-objects-v2 --bucket b --p=prod`
 - **THEN** lstk exits 1 with an error pointing at `--account` and `lstk setup aws`, and does not start the `aws` binary
+
+#### Scenario: The localstack profile may be named explicitly
+
+- **WHEN** the user runs `lstk aws s3 ls --profile localstack` or `lstk aws --pro=localstack s3 ls`
+- **THEN** lstk forwards the command unchanged; any other profile name, including `LocalStack`, is refused
 
 #### Scenario: A command option that only shares letters is not refused
 

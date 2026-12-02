@@ -46,7 +46,7 @@ Supported environment variables:
   AWS_ENDPOINT_URL      Same as LSTK_ENDPOINT_URL (lower precedence if both are set)
   AWS_ACCESS_KEY_ID     Fallback for --account
 
-lstk aws only targets LocalStack: it refuses --profile, and an --endpoint-url that points at an AWS domain, before running the AWS CLI.
+lstk aws only targets LocalStack: it refuses a --profile other than localstack, and an --endpoint-url that points at an AWS domain, before running the AWS CLI.
 
 Run 'lstk setup aws' to configure the LocalStack AWS profile for use with CLI and SDKs.
 
@@ -240,7 +240,7 @@ func emitRealAWSOptionError(sink output.Sink, refused awscli.RefusedOption) erro
 	var ev output.ErrorEvent
 	if refused.Option == "--profile" {
 		ev = output.ErrorEvent{
-			Title: "--profile is not supported: lstk aws only targets LocalStack, and a profile can sign with real AWS credentials",
+			Title: "only --profile localstack is supported: lstk aws only targets LocalStack, and another profile can sign with real AWS credentials",
 			Actions: []output.ErrorAction{
 				{Label: "Select a LocalStack account:", Value: "lstk aws --account <12-digit id> ..."},
 				{Label: "Configure the LocalStack AWS profile:", Value: "lstk setup aws"},

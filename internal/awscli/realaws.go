@@ -3,6 +3,8 @@ package awscli
 import (
 	"net/url"
 	"strings"
+
+	"github.com/localstack/lstk/internal/awsconfig"
 )
 
 // awsDNSSuffixes are the DNS suffixes of AWS's partitions (botocore's partition
@@ -29,7 +31,8 @@ type RefusedOption struct {
 }
 
 // FindRealAWSOption returns the first argument that would make the AWS CLI talk
-// to real AWS: an --endpoint-url whose host is an AWS domain, or any --profile.
+// to real AWS: an --endpoint-url whose host is an AWS domain, or a --profile
+// other than the localstack one `lstk setup aws` writes.
 //
 // The CLI accepts any prefix of a global option name (`--endp`, `--p=prod`), and
 // its global options win over a command's own when abbreviated, so every `--`
@@ -42,16 +45,15 @@ func FindRealAWSOption(args []string) (RefusedOption, bool) {
 		if !strings.HasPrefix(arg, "--") || name == "" {
 			continue
 		}
+		if !hasValue && i+1 < len(args) {
+			value = args[i+1]
+		}
 		switch {
 		case strings.HasPrefix("profile", name):
-			return RefusedOption{Option: "--profile"}, true
-		case strings.HasPrefix("endpoint-url", name):
-			if !hasValue {
-				if i+1 >= len(args) {
-					continue
-				}
-				value = args[i+1]
+			if value != awsconfig.ProfileName {
+				return RefusedOption{Option: "--profile"}, true
 			}
+		case strings.HasPrefix("endpoint-url", name):
 			if host := awsHost(value); host != "" {
 				return RefusedOption{Option: "--endpoint-url", Host: host}, true
 			}

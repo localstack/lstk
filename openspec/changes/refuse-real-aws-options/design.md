@@ -33,9 +33,13 @@ Allowing only the endpoint lstk resolved would break callers who run LocalStack 
 
 **Alternative considered: refuse every post-command `--endpoint-url`.** Rejected: it breaks scripts that pass the emulator's own address redundantly, and LocalStack under other hostnames.
 
-### Refuse every `--profile`
+### Refuse every `--profile` except `localstack`
 
 lstk can't tell whether a profile only holds LocalStack credentials without parsing the user's config and credential sources, which is fragile. Account selection already has `--account`, and profile settings have the `localstack` profile (`lstk setup aws`). Ambient `AWS_PROFILE` is unchanged: lstk's own credentials outrank it on the no-profile path, and on the profile path lstk sets `AWS_PROFILE=localstack`.
+
+`--profile localstack` is allowed, matched exactly because profile names are case-sensitive. People used to `aws --profile localstack` would otherwise hit the error for the one profile lstk itself writes. It adds no trust lstk doesn't already extend: lstk selects that profile automatically through `AWS_PROFILE` without checking its contents, and its `endpoint_url` is outranked by lstk's `--endpoint-url` and `AWS_ENDPOINT_URL`. Naming it on the command line does drop the environment credential provider, so `--account` has no effect alongside it, as plain `aws --profile` would behave.
+
+What lstk does not check is whether the `localstack` profile has been edited to hold a real credential source (`credential_process`, `role_arn`, `sso_*`). That applies equally to the automatic `AWS_PROFILE` path, and is left out of this change.
 
 ### Match every `--` prefix, anywhere, both forms
 

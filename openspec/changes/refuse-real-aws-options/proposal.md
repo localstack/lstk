@@ -11,7 +11,7 @@ The AWS CLI accepts any unambiguous prefix of an option name, so `--endp`, `--e=
 
 - Before starting the AWS CLI, `lstk aws` refuses:
   - an `--endpoint-url` whose host is an AWS partition domain or a subdomain of one (`amazonaws.com`, `amazonaws.com.cn`, `api.aws`, `amazonaws.eu`, and the isolated partitions);
-  - any `--profile`.
+  - a `--profile` other than `localstack`, the profile `lstk setup aws` writes.
 - Any `--` prefix of either name counts, in `--opt value` and `--opt=value` forms, anywhere in the arguments, including on the help path.
 - The refusal is lstk's own error, exit code 1. For an endpoint it suggests dropping the option or `lstk --endpoint-url <url> aws …`; for a profile it suggests `--account` or `lstk setup aws`.
 - An `--endpoint-url` pointing anywhere else (another hostname, an IP address) is still forwarded unchanged, because people run LocalStack under their own hostnames.
