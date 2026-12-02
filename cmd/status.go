@@ -39,7 +39,10 @@ func newStatusCmd(cfg *env.Env) *cobra.Command {
 				return err
 			}
 
-			includeResources, _ := cmd.Flags().GetBool("resources")
+			includeResources, err := cmd.Flags().GetBool("resources")
+			if err != nil {
+				return err
+			}
 
 			if cfg.JSON {
 				if target != nil {
