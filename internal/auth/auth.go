@@ -122,8 +122,8 @@ func (a *Auth) loginAndStore(ctx context.Context) (string, error) {
 
 // AIAgentGuide is the block `lstk login` shows after a login, or when one is
 // already in place, the way other CLIs' post-login pages point at agent setup.
-// Not shown for the login inside `lstk start`, whose summary already links the
-// guide. Lines stay within 80 columns.
+// Not shown for the login inside `lstk start`, where it would sit right before
+// the emulator picker. Lines stay within 80 columns.
 func AIAgentGuide() []output.MessageEvent {
 	return []output.MessageEvent{
 		{Severity: output.SeverityInfo, Text: ""},
