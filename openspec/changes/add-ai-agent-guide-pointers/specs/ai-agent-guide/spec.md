@@ -57,11 +57,11 @@ Root `lstk --help` SHALL end with a `Learn more:` section listing `Documentation
 - **THEN** only the root help contains the agents guide URL
 
 ### Requirement: Install-time pointers
-The Homebrew cask SHALL carry caveats with the same prompt and guide link as the post-login block, so `brew install` and `brew info` show them. The README, which is also the npm package page, SHALL have a section on using lstk with AI coding agents containing the prompt.
+The README, which is also the npm package page, SHALL have a section on using lstk with AI coding agents containing the prompt. The Homebrew cask SHALL NOT carry caveats for it: `brew upgrade` shows caveats on every upgrade, and lstk releases weekly.
 
-#### Scenario: Release config is valid
-- **WHEN** `goreleaser check` runs on `.goreleaser.yaml`
-- **THEN** the config, including `homebrew_casks.caveats`, validates
+#### Scenario: README section
+- **WHEN** a person reads the README or the npm package page
+- **THEN** it shows the prompt `Set up LocalStack using https://www.localstack.cloud/agents.md`
 
 ### Requirement: AI agents pointer in the start summary
 Every successful non-interactive emulator start that prints the start summary (`• Endpoint`, `• Web app`) SHALL also print `• AI agents: https://www.localstack.cloud/agents.md` as the last summary line. An interactive start SHALL NOT print it, so people don't see the same link on every start; it gets the rotating tip below instead. It SHALL NOT be a `> Tip:` line and SHALL NOT affect which tip is shown.

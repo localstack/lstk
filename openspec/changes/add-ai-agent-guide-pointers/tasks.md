@@ -18,3 +18,4 @@
 - [x] 2.4 Add an interactive-only AI agents tip to the rotating tips (unit test first in `internal/container/tips`).
 - [x] 2.5 Give the login error a runnable `export LOCALSTACK_AUTH_TOKEN=<token>` step, and the start error only the agents guide step, in non-interactive runs only (tests first).
 - [x] 2.6 Remove `data.agentsGuide` from `lstk start --json` (unit test pinning the data keys first).
+- [x] 2.7 Remove the Homebrew cask caveats, which `brew upgrade` shows on every upgrade.
