@@ -184,8 +184,6 @@ type EmulatorStartedEvent struct {
 	Version        string
 	AlreadyRunning bool
 	Persistence    bool
-	// AgentsGuide carries the start summary's "AI agents" line, which --json drops.
-	AgentsGuide string
 }
 
 // EmulatorStatusResource mirrors emulator.Resource, kept local to avoid

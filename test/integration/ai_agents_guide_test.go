@@ -1,7 +1,6 @@
 package integration_test
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -47,14 +46,6 @@ func TestStartSummaryPointsAtAgentsGuide(t *testing.T) {
 	require.NoError(t, err, "interactive start against the running emulator should succeed: %s", out)
 	assert.Contains(t, out, "• Endpoint:")
 	assert.NotContains(t, out, "• AI agents:", "people at a terminal get the guide from lstk login and help, not every start")
-
-	stdout, stderr, err = runLstk(t, testContext(t), t.TempDir(), e, "start", "--non-interactive", "--json")
-	require.NoError(t, err, "start --json against the running emulator should succeed: %s", stderr)
-	var envelope struct {
-		Data map[string]any `json:"data"`
-	}
-	require.NoError(t, json.Unmarshal([]byte(stdout), &envelope), "stdout: %s", stdout)
-	assert.Equal(t, agentsMDURL, envelope.Data["agentsGuide"], "--json drops the summary lines, so the guide must be a data field")
 }
 
 func TestRootHelpPointsAtAgentsGuide(t *testing.T) {

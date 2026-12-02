@@ -49,13 +49,6 @@ When a non-interactive `lstk start` or bare `lstk` fails because no auth token i
 - **WHEN** `lstk start --non-interactive` runs with no token set or stored
 - **THEN** it exits 1 and the output contains `authentication required` and `https://www.localstack.cloud/agents.md`, and names `LOCALSTACK_AUTH_TOKEN` only once
 
-### Requirement: AI agents pointer in JSON start output
-The `--json` envelope of `lstk start` and bare `lstk` SHALL carry `data.agentsGuide` set to the agents guide URL, since JSON mode drops the plain-text summary lines.
-
-#### Scenario: JSON start against a running emulator
-- **WHEN** `lstk start --non-interactive --json` finds the AWS emulator already running
-- **THEN** `data.agentsGuide` is `https://www.localstack.cloud/agents.md`
-
 ### Requirement: Learn more section in root help
 Root `lstk --help` SHALL end with a `Learn more:` section listing `Documentation` (the lstk docs URL) and `AI agents` (the agents guide URL), and the root command's long description (rendered by `lstk docs`) SHALL include both links. Subcommand help SHALL NOT carry the section.
 

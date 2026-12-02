@@ -17,3 +17,4 @@
 - [x] 2.3 Print the `• AI agents:` start line in non-interactive runs only (unit tests first; the Docker integration test also checks an interactive start leaves it out).
 - [x] 2.4 Add an interactive-only AI agents tip to the rotating tips (unit test first in `internal/container/tips`).
 - [x] 2.5 Give the login error a runnable `export LOCALSTACK_AUTH_TOKEN=<token>` step, and the start error only the agents guide step, in non-interactive runs only (tests first).
+- [x] 2.6 Remove `data.agentsGuide` from `lstk start --json` (unit test pinning the data keys first).

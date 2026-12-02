@@ -55,7 +55,6 @@ func emulatorStartedEvent(r StartResult) output.EmulatorStartedEvent {
 		Version:        r.Version,
 		AlreadyRunning: r.AlreadyRunning,
 		Persistence:    r.Persistence,
-		AgentsGuide:    auth.AgentsGuideURL,
 	}
 }
 
