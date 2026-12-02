@@ -433,7 +433,7 @@ func TestEndpointURLWrongTypeErrorNamesEmulatorOnce(t *testing.T) {
 		{"aws", snowflake.URL, []string{"aws", "s3", "ls"}, "lstk aws requires the AWS emulator, but the endpoint at %s is a LocalStack Snowflake Emulator"},
 		{"terraform", snowflake.URL, []string{"terraform", "plan"}, "lstk terraform requires the AWS emulator, but the endpoint at %s is a LocalStack Snowflake Emulator"},
 		{"sam", snowflake.URL, []string{"sam", "deploy"}, "lstk sam requires the AWS emulator, but the endpoint at %s is a LocalStack Snowflake Emulator"},
-		{"az", aws.URL, []string{"--config", azureConfigWithSetupMarker(t), "az", "group", "list"},"lstk az requires the Azure emulator, but the endpoint at %s is a LocalStack AWS Emulator"},
+		{"az", aws.URL, []string{"--config", azureConfigWithSetupMarker(t), "az", "group", "list"}, "lstk az requires the Azure emulator, but the endpoint at %s is a LocalStack AWS Emulator"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
