@@ -13,3 +13,4 @@
 ## 2. Review fixes
 
 - [x] 2.1 Print the guide block from `lstk login` only, not from the login inside `lstk start` (unit test first in `internal/auth`).
+- [x] 2.2 Remove the `• AI agents:` line from the `lstk status` summary (status snapshots restored first).

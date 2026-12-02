@@ -52,19 +52,6 @@ func TestStartSummaryPointsAtAgentsGuide(t *testing.T) {
 	assert.Equal(t, agentsMDURL, envelope.Data["agentsGuide"], "--json drops the summary lines, so the guide must be a data field")
 }
 
-func TestStatusPointsAtAgentsGuide(t *testing.T) {
-	t.Parallel()
-	srv := awsHealthServer(t)
-	defer srv.Close()
-
-	e := env.With(env.DisableEvents, "1").WithHome(t.TempDir())
-	e = append(e, unreachableDockerHost)
-
-	stdout, stderr, err := runLstk(t, testContext(t), t.TempDir(), e, "--endpoint-url", srv.URL, "status")
-	require.NoError(t, err, "stderr: %s", stderr)
-	assert.Contains(t, stdout, "• AI agents: "+agentsMDURL)
-}
-
 func TestRootHelpPointsAtAgentsGuide(t *testing.T) {
 	t.Parallel()
 	e := testEnvWithHome(t.TempDir(), "")

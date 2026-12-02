@@ -56,13 +56,6 @@ The `--json` envelope of `lstk start` and bare `lstk` SHALL carry `data.agentsGu
 - **WHEN** `lstk start --non-interactive --json` finds the AWS emulator already running
 - **THEN** `data.agentsGuide` is `https://www.localstack.cloud/agents.md`
 
-### Requirement: AI agents pointer in status
-The running-emulator summary of `lstk status` SHALL end with `• AI agents: https://www.localstack.cloud/agents.md`, for Docker-managed emulators and `--endpoint-url` targets alike.
-
-#### Scenario: Status of an external endpoint
-- **WHEN** `lstk --endpoint-url <url> status` reaches a running AWS emulator
-- **THEN** stdout contains `• AI agents: https://www.localstack.cloud/agents.md`
-
 ### Requirement: Learn more section in root help
 Root `lstk --help` SHALL end with a `Learn more:` section listing `Documentation` (the lstk docs URL) and `AI agents` (the agents guide URL), and the root command's long description (rendered by `lstk docs`) SHALL include both links. Subcommand help SHALL NOT carry the section.
 

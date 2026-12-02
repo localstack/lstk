@@ -69,7 +69,6 @@ type InstanceInfoEvent struct {
 	ContainerName string
 	Uptime        time.Duration
 	Persistence   bool
-	AgentsGuide   string
 }
 
 type TableEvent struct {

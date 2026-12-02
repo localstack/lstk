@@ -47,7 +47,7 @@ To have an AI coding agent (Claude Code, Cursor, Codex, Copilot, …) install, a
 Set up LocalStack using https://www.localstack.cloud/agents.md
 ```
 
-That guide is written for agents to follow, including a headless setup for when no browser login is possible. For a walkthrough aimed at people, see [AI workflows](https://docs.localstack.cloud/aws/getting-started/ai-workflows/). lstk also prints the guide's link after `lstk login`, in the `lstk start` and `lstk status` summaries, and as `agentsGuide` in `lstk start --json` output.
+That guide is written for agents to follow, including a headless setup for when no browser login is possible. For a walkthrough aimed at people, see [AI workflows](https://docs.localstack.cloud/aws/getting-started/ai-workflows/). lstk also prints the guide's link after `lstk login`, in the `lstk start` summary, and as `agentsGuide` in `lstk start --json` output.
 
 ## Features
 
