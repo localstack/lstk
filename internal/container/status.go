@@ -94,8 +94,8 @@ func Status(ctx context.Context, rt runtime.Runtime, containers []config.Contain
 
 // StatusExternal renders status for an externally-managed endpoint
 // (--endpoint-url/LSTK_ENDPOINT_URL/AWS_ENDPOINT_URL): reachability, detected
-// type, reported version, and — for an AWS-typed target — deployed resources,
-// without the Docker-derived facts (container name, uptime, persistence, bound
+// type, reported version, and — for an AWS-typed target, when requested —
+// deployed resources, without the Docker-derived facts (container name, uptime, persistence, bound
 // port) that don't exist for an emulator lstk didn't start. Deployed resources
 // are not Docker-derived (they're an ordinary emulator API call via
 // FetchResources, identical to Status above), so there's no reason to omit

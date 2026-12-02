@@ -100,7 +100,7 @@ func rotatingTips(t config.EmulatorType) []Tip {
 	case config.EmulatorAWS:
 		texts = []string{
 			"> Tip: View emulator logs: lstk logs --follow",
-			"> Tip: View deployed resources: lstk status",
+			"> Tip: View deployed resources: lstk status --resources",
 		}
 	case config.EmulatorSnowflake:
 		texts = []string{

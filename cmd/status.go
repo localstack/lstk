@@ -21,8 +21,8 @@ import (
 func newStatusCmd(cfg *env.Env) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:         "status",
-		Short:       "Show emulator status and deployed resources",
-		Long:        "Show the status of a running emulator and its deployed resources",
+		Short:       "Show emulator status",
+		Long:        "Show the status of a running emulator. Use --resources to also list its deployed resources.",
 		PreRunE:     initConfigDeferCreate(nil),
 		Annotations: map[string]string{jsonSupportedAnnotation: "true"},
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -39,8 +39,7 @@ func newStatusCmd(cfg *env.Env) *cobra.Command {
 				return err
 			}
 
-			noResources, _ := cmd.Flags().GetBool("no-resources")
-			includeResources := !noResources
+			includeResources, _ := cmd.Flags().GetBool("resources")
 
 			if cfg.JSON {
 				if target != nil {
@@ -80,6 +79,10 @@ func newStatusCmd(cfg *env.Env) *cobra.Command {
 			return container.Status(cmd.Context(), rt, appCfg.Containers, cfg.LocalStackHost, clients, output.NewPlainSink(os.Stdout), includeResources)
 		},
 	}
+	cmd.Flags().Bool("resources", false, "Include deployed resources (AWS only)")
+	// Excluding resources is the default; the flag stays for callers that pass it, such as the VS Code extension.
 	cmd.Flags().Bool("no-resources", false, "Exclude deployed resources")
+	cmd.Flags().Lookup("no-resources").Hidden = true
+	cmd.MarkFlagsMutuallyExclusive("resources", "no-resources")
 	return cmd
 }
