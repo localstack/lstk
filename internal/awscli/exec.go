@@ -187,13 +187,29 @@ func execEnv(base []string, opts ExecOptions) []string {
 }
 
 // Helper clients (e.g. in `lambda-web deploy`) ignore --endpoint-url. "false" also
-// overrides ignore_configured_endpoint_urls in ~/.aws/config.
+// overrides ignore_configured_endpoint_urls in ~/.aws/config. AWS_ENDPOINT_URL_<SERVICE>
+// outranks AWS_ENDPOINT_URL, so those are dropped (DEVX-1347); a services section in
+// the config file ranks below AWS_ENDPOINT_URL and needs nothing.
 func setEndpoint(env *[]string, endpointURL string) {
 	if endpointURL == "" {
 		return
 	}
+	removeServiceEndpoints(env)
 	set(env, "AWS_ENDPOINT_URL", endpointURL)
 	set(env, "AWS_IGNORE_CONFIGURED_ENDPOINT_URLS", "false")
+}
+
+// removeServiceEndpoints matches case-insensitively because Windows environment
+// variable names are.
+func removeServiceEndpoints(env *[]string) {
+	const prefix = "AWS_ENDPOINT_URL_"
+	out := (*env)[:0]
+	for _, e := range *env {
+		if len(e) < len(prefix) || !strings.EqualFold(e[:len(prefix)], prefix) {
+			out = append(out, e)
+		}
+	}
+	*env = out
 }
 
 // BuildEnv seeds LocalStack-compatible credentials and region for a child aws
