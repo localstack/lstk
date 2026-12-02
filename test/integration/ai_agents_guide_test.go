@@ -43,6 +43,11 @@ func TestStartSummaryPointsAtAgentsGuide(t *testing.T) {
 	assert.Contains(t, stdout, "• AI agents: "+agentsMDURL)
 	assert.NotContains(t, stdout, aiAgentGuideHeading, "the login guide block is not part of the start summary")
 
+	out, err := runLstkInPTY(t, testContext(t), e, "start")
+	require.NoError(t, err, "interactive start against the running emulator should succeed: %s", out)
+	assert.Contains(t, out, "• Endpoint:")
+	assert.NotContains(t, out, "• AI agents:", "people at a terminal get the guide from lstk login and help, not every start")
+
 	stdout, stderr, err = runLstk(t, testContext(t), t.TempDir(), e, "start", "--non-interactive", "--json")
 	require.NoError(t, err, "start --json against the running emulator should succeed: %s", stderr)
 	var envelope struct {

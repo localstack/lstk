@@ -71,8 +71,12 @@ The Homebrew cask SHALL carry caveats with the same prompt and guide link as the
 - **THEN** the config, including `homebrew_casks.caveats`, validates
 
 ### Requirement: AI agents pointer in the start summary
-Every successful emulator start that prints the start summary (`• Endpoint`, `• Web app`) SHALL also print `• AI agents: https://www.localstack.cloud/agents.md` as the last summary line, in interactive and non-interactive mode alike. It SHALL NOT be a `> Tip:` line and SHALL NOT affect which tip is shown.
+Every successful non-interactive emulator start that prints the start summary (`• Endpoint`, `• Web app`) SHALL also print `• AI agents: https://www.localstack.cloud/agents.md` as the last summary line. An interactive start SHALL NOT print it, so people don't see the same link on every start. It SHALL NOT be a `> Tip:` line and SHALL NOT affect which tip is shown.
 
 #### Scenario: Non-interactive start against a running emulator
 - **WHEN** `lstk start --non-interactive` finds the AWS emulator already running
 - **THEN** stdout contains `• AI agents: https://www.localstack.cloud/agents.md`, and does not contain the post-login guide block
+
+#### Scenario: Interactive start against a running emulator
+- **WHEN** `lstk start` runs in a terminal and finds the AWS emulator already running
+- **THEN** the summary does not contain `• AI agents:`

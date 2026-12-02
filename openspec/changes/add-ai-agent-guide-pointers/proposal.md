@@ -7,7 +7,7 @@ LocalStack publishes a setup guide for AI coding agents at https://www.localstac
 - After a successful `lstk login`, print a short block modelled on the post-login "Build with your favorite AI agent" panel other CLIs show: a prompt to paste into an agent that names agents.md, and the docs guide.
 - Print the same block when `lstk login` finds an existing login, interactive or not. Agents usually run with `LOCALSTACK_AUTH_TOKEN` set, so this is the login path they actually hit.
 - When `lstk login` runs non-interactively with no login, keep the error but add next steps: set `LOCALSTACK_AUTH_TOKEN`, or follow agents.md, whose headless-setup section covers getting a token.
-- Add an `• AI agents: <agents.md URL>` line to the start summary, after `• Endpoint` and `• Web app`, on every successful start. This is the path that reaches agents: login only runs interactively, while the start summary is printed in non-interactive runs too.
+- Add an `• AI agents: <agents.md URL>` line to the start summary, after `• Endpoint` and `• Web app`, on every successful non-interactive start. This is the path that reaches agents: login only runs interactively, while the start summary is printed in non-interactive runs too. Interactive starts leave it out, so people don't see the same link on every start.
 
 - Point at agents.md from the other places agents look: the missing-token error of a non-interactive start, `data.agentsGuide` in `--json` start output (JSON mode drops the summary line), and a `Learn more:` section (docs and agents guide) on root `lstk --help` / `lstk docs`.
 - At install time: Homebrew cask caveats with the prompt, and a README section (also the npm package page). No npm postinstall message: npm 7+ hides lifecycle script output unless the script fails, and many installs skip scripts entirely.
@@ -27,5 +27,5 @@ Considered and not taken: a line in the `lstk status` summary (status reports th
 - `cmd/help.go`, `cmd/root.go`: root help footer and root `Long`.
 - `.goreleaser.yaml` (`homebrew_casks.caveats`), `README.md`.
 - `internal/ui/run.go`: `RunMessage` takes several events.
-- `internal/container/start.go`: `emitPostStartPointers` adds the `• AI agents:` line.
+- `internal/container/start.go`: `Start` adds the `• AI agents:` line after a non-interactive start's summary.
 - Uses existing `MessageEvent` severities, like the neighbouring start pointers; no new event type.

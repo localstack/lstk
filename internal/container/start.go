@@ -93,8 +93,19 @@ func Start(ctx context.Context, rt runtime.Runtime, sink output.Sink, opts Start
 	if err != nil {
 		return result, err
 	}
+	emitAgentsGuidePointer(sink, result.Type, interactive)
 	emitPostStartTip(ctx, sink, result.Type, opts.FirstRun, interactive, opts.DetectorTips, opts.Logger)
 	return result, nil
+}
+
+// emitAgentsGuidePointer ends a non-interactive start summary with the agents
+// guide, where agents and CI read it. Interactive runs leave it out so people
+// don't see the same link on every start.
+func emitAgentsGuidePointer(sink output.Sink, emulatorType config.EmulatorType, interactive bool) {
+	if interactive || emulatorType == "" {
+		return
+	}
+	sink.Emit(output.MessageEvent{Severity: output.SeveritySecondary, Text: "• AI agents: " + auth.AgentsGuideURL})
 }
 
 // emit a start-up tip to help educate the user on what they might do next.
@@ -521,7 +532,6 @@ func emitPostStartPointers(sink output.Sink, emulatorType config.EmulatorType, r
 	if webAppURL != "" {
 		sink.Emit(output.MessageEvent{Severity: output.SeveritySecondary, Text: fmt.Sprintf("• Web app: %s", strings.TrimRight(webAppURL, "/"))})
 	}
-	sink.Emit(output.MessageEvent{Severity: output.SeveritySecondary, Text: "• AI agents: " + auth.AgentsGuideURL})
 }
 
 func pullImages(ctx context.Context, rt runtime.Runtime, sink output.Sink, tel *telemetry.Client, containers []runtime.ContainerConfig, interactive bool) (map[string]bool, error) {
