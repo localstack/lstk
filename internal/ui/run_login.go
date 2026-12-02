@@ -27,7 +27,8 @@ func RunLogin(parentCtx context.Context, version string, platformClient api.Plat
 			p.Send(runErrMsg{err: err})
 			return
 		}
-		a := auth.New(output.NewTUISink(programSender{p: p}), platformClient, tokenStorage, authToken, webAppURL, true, "")
+		sink := output.NewTUISink(programSender{p: p})
+		a := auth.New(sink, platformClient, tokenStorage, authToken, webAppURL, true, "")
 
 		_, err = a.GetToken(ctx)
 		runErrCh <- err
@@ -37,6 +38,9 @@ func RunLogin(parentCtx context.Context, version string, platformClient api.Plat
 			}
 			p.Send(runErrMsg{err: err})
 			return
+		}
+		for _, e := range auth.AIAgentGuide() {
+			sink.Emit(e)
 		}
 		p.Send(runDoneMsg{})
 	}()

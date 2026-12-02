@@ -117,13 +117,13 @@ func (a *Auth) loginAndStore(ctx context.Context) (string, error) {
 
 	a.sink.Emit(output.AuthCompleteEvent{})
 	a.sink.Emit(output.MessageEvent{Severity: output.SeveritySuccess, Text: "Login successful."})
-	emitAIAgentGuide(a.sink)
 	return token, nil
 }
 
-// AIAgentGuide is the block shown after a login, or when one is already in
-// place, the way other CLIs' post-login pages point at agent setup. Lines
-// stay within 80 columns.
+// AIAgentGuide is the block `lstk login` shows after a login, or when one is
+// already in place, the way other CLIs' post-login pages point at agent setup.
+// Not shown for the login inside `lstk start`, whose summary already links the
+// guide. Lines stay within 80 columns.
 func AIAgentGuide() []output.MessageEvent {
 	return []output.MessageEvent{
 		{Severity: output.SeverityInfo, Text: ""},
@@ -140,12 +140,6 @@ func AuthRequiredActions() []output.ErrorAction {
 	return []output.ErrorAction{
 		{Label: "Use an auth token instead:", Value: "set LOCALSTACK_AUTH_TOKEN"},
 		{Label: "Setting up an AI agent?", Value: AgentsGuideURL},
-	}
-}
-
-func emitAIAgentGuide(sink output.Sink) {
-	for _, m := range AIAgentGuide() {
-		sink.Emit(m)
 	}
 }
 

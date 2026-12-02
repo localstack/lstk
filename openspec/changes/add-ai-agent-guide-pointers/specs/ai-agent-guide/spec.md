@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: AI agent guide after login
-After a successful login, the system SHALL print, below `Login successful.`, a blank line followed by exactly these lines, each at most 80 columns wide:
+After a successful `lstk login`, the system SHALL print, below `Login successful.`, a blank line followed by exactly these lines, each at most 80 columns wide:
 
 ```
 Build with your favorite AI agent
@@ -10,11 +10,15 @@ Build with your favorite AI agent
 • Guide: https://docs.localstack.cloud/aws/getting-started/ai-workflows/
 ```
 
-A failed or cancelled login SHALL NOT print the block.
+A failed or cancelled login SHALL NOT print the block. A login run by `lstk start` or bare `lstk` SHALL NOT print it either: on a first run it would sit right before the emulator picker.
 
 #### Scenario: Successful device login
 - **WHEN** `lstk login` completes the browser device flow successfully
 - **THEN** the output contains the AI agent guide block after `Login successful.`
+
+#### Scenario: Login inside start
+- **WHEN** `lstk start` runs with no token and the user logs in through the browser
+- **THEN** the output contains `Login successful.` and does not contain the AI agent guide block
 
 #### Scenario: Failed device login
 - **WHEN** the auth request is not confirmed and `lstk login` fails

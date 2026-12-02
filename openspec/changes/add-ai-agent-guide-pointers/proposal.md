@@ -4,7 +4,7 @@ LocalStack publishes a setup guide for AI coding agents at https://www.localstac
 
 ## What Changes
 
-- After a successful `lstk login` (or a login inside `lstk start`), print a short block modelled on the post-login "Build with your favorite AI agent" panel other CLIs show: a prompt to paste into an agent that names agents.md, and the docs guide.
+- After a successful `lstk login`, print a short block modelled on the post-login "Build with your favorite AI agent" panel other CLIs show: a prompt to paste into an agent that names agents.md, and the docs guide.
 - Print the same block when `lstk login` finds an existing login, interactive or not. Agents usually run with `LOCALSTACK_AUTH_TOKEN` set, so this is the login path they actually hit.
 - When `lstk login` runs non-interactively with no login, keep the error but add next steps: set `LOCALSTACK_AUTH_TOKEN`, or follow agents.md, whose headless-setup section covers getting a token.
 - Add an `• AI agents: <agents.md URL>` line to the start summary, after `• Endpoint` and `• Web app`, on every successful start. This is the path that reaches agents: login only runs interactively, while the start summary is printed in non-interactive runs too.
@@ -21,7 +21,7 @@ Considered and not taken: a rotating `> Tip:` (shown only on some starts, and it
 
 ## Impact
 
-- `internal/auth/auth.go`: `AgentsGuideURL` constant and `emitAIAgentGuide`, emitted after `Login successful.`.
+- `internal/auth/auth.go`: `AgentsGuideURL` constant and the `AIAgentGuide` block; `internal/ui/run_login.go` prints the block after `Login successful.`, so the login inside `lstk start` does not.
 - `cmd/login.go`: the existing-login check moves before the interactivity check; the non-interactive error becomes an `ErrorEvent` with actions.
 - `internal/container/status.go`, `internal/output` (`InstanceInfoEvent`, `EmulatorStartedEvent`, envelope): status line and `data.agentsGuide`; `docs/structured-output.md` documents the new field.
 - `cmd/help.go`, `cmd/root.go`: root help footer and root `Long`.

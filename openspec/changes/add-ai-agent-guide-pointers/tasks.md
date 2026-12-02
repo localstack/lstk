@@ -9,3 +9,7 @@
 - [x] 1.7 Add next steps to the missing-token start error, `agentsGuide` to the start envelope, the line to the status summary, and the root help footer and `Long`; update affected snapshots and `docs/structured-output.md`.
 - [x] 1.8 Replace the root help footer with a `Learn more:` section (docs + agents guide); test first, update help snapshots.
 - [x] 1.9 Add Homebrew cask caveats (validated with `goreleaser check` 2.20.3) and the README section.
+
+## 2. Review fixes
+
+- [x] 2.1 Print the guide block from `lstk login` only, not from the login inside `lstk start` (unit test first in `internal/auth`).
