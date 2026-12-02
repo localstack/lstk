@@ -27,7 +27,8 @@ func TestNonInteractiveLoginWhenAlreadyLoggedInShowsAgentGuide(t *testing.T) {
 
 	stdout, stderr, err := runLstk(t, testContext(t), "", e, "login", "--non-interactive")
 	require.NoError(t, err, "login with a token already set should succeed non-interactively: %s", stderr)
-	assert.Contains(t, stdout, "You're already logged in")
+	assert.Contains(t, stdout, "Using LOCALSTACK_AUTH_TOKEN from the environment")
+	assert.NotContains(t, stdout, "You're already logged in", "lstk never checked the env token, so it must not claim a login")
 	assertAIAgentGuide(t, stdout)
 }
 

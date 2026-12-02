@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/localstack/lstk/internal/api"
 	"github.com/localstack/lstk/internal/auth"
@@ -30,7 +31,13 @@ func newLoginCmd(cfg *env.Env, tel *telemetry.Client, logger log.Logger) *cobra.
 			// terminal, still get the guide instead of an error.
 			storedToken, _ := tokenStorage.GetAuthToken()
 			if cfg.AuthToken != "" || storedToken != "" {
-				events := append([]output.MessageEvent{{Severity: output.SeverityNote, Text: "You're already logged in"}}, auth.AIAgentGuide()...)
+				// cfg.AuthToken falls back to the stored token (see Execute), so a
+				// different value came from the environment, which lstk never checked.
+				msg := "You're already logged in"
+				if cfg.AuthToken != "" && cfg.AuthToken != strings.TrimSpace(storedToken) {
+					msg = "Using LOCALSTACK_AUTH_TOKEN from the environment"
+				}
+				events := append([]output.MessageEvent{{Severity: output.SeverityNote, Text: msg}}, auth.AIAgentGuide()...)
 				if isInteractiveMode(cfg) {
 					return ui.RunMessage(cmd.Context(), events...)
 				}

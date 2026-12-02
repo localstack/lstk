@@ -20,3 +20,4 @@
 - [x] 2.6 Remove `data.agentsGuide` from `lstk start --json` (unit test pinning the data keys first).
 - [x] 2.7 Remove the Homebrew cask caveats, which `brew upgrade` shows on every upgrade.
 - [x] 2.8 Update `docs/structured-output.md` and the `json-output-schema` design: `login` now has non-interactive behavior.
+- [x] 2.9 With `LOCALSTACK_AUTH_TOKEN` set, `lstk login` says it uses that token instead of "You're already logged in" (integration tests first).

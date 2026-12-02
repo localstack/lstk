@@ -25,11 +25,11 @@ A failed or cancelled login SHALL NOT print the block. A login run by `lstk star
 - **THEN** the output does not contain `Build with your favorite AI agent`
 
 ### Requirement: AI agent guide when already logged in
-When `lstk login` finds an existing login (`LOCALSTACK_AUTH_TOKEN` set, or a stored token), it SHALL print `You're already logged in` followed by the same AI agent guide block and exit 0, in interactive and non-interactive mode alike. The existing login SHALL be checked before interactivity, so an agent running with a token and no terminal gets the guide rather than an error.
+When `lstk login` finds an existing login (`LOCALSTACK_AUTH_TOKEN` set, or a stored token), it SHALL print a note followed by the same AI agent guide block and exit 0, in interactive and non-interactive mode alike. The note SHALL be `Using LOCALSTACK_AUTH_TOKEN from the environment` when the token comes from that variable, since lstk does not check it, and `You're already logged in` for a stored token. The existing login SHALL be checked before interactivity, so an agent running with a token and no terminal gets the guide rather than an error.
 
 #### Scenario: Non-interactive login with a token set
 - **WHEN** `lstk login --non-interactive` runs with `LOCALSTACK_AUTH_TOKEN` set
-- **THEN** it exits 0 and stdout contains `You're already logged in` and the AI agent guide block
+- **THEN** it exits 0 and stdout contains `Using LOCALSTACK_AUTH_TOKEN from the environment` and the AI agent guide block
 
 #### Scenario: Interactive login with a stored token
 - **WHEN** `lstk login` runs in a terminal with a stored token
