@@ -36,18 +36,18 @@ When `lstk login` finds an existing login (`LOCALSTACK_AUTH_TOKEN` set, or a sto
 - **THEN** it shows `You're already logged in` and the AI agent guide block, and does not start the browser flow
 
 ### Requirement: Non-interactive login error points at agent setup
-When `lstk login` runs non-interactively with no existing login, it SHALL fail with exit code 1 and the error `login requires an interactive terminal`, listing as next steps setting `LOCALSTACK_AUTH_TOKEN` and the agents guide URL, whose headless-setup section explains how an agent obtains a token.
+When `lstk login` runs non-interactively with no existing login, it SHALL fail with exit code 1 and the error `login requires an interactive terminal`, listing as next steps `export LOCALSTACK_AUTH_TOKEN=<token>` and the agents guide URL, whose headless-setup section explains how an agent obtains a token.
 
 #### Scenario: Agent runs login without a token
 - **WHEN** `lstk login --non-interactive` runs with no token set or stored
-- **THEN** it exits 1 and the output contains `login requires an interactive terminal`, `LOCALSTACK_AUTH_TOKEN`, and `https://www.localstack.cloud/agents.md`
+- **THEN** it exits 1 and the output contains `login requires an interactive terminal`, `export LOCALSTACK_AUTH_TOKEN=<token>`, and `https://www.localstack.cloud/agents.md`
 
 ### Requirement: Missing-token start errors point at agent setup
-When a non-interactive `lstk start` or bare `lstk` fails because no auth token is available, the `authentication required` error SHALL list as next steps setting `LOCALSTACK_AUTH_TOKEN` and the agents guide URL. An interactive start's login failures SHALL NOT carry these next steps.
+When a non-interactive `lstk start` or bare `lstk` fails because no auth token is available, the `authentication required` error SHALL list the agents guide URL as its only next step; the title already names `LOCALSTACK_AUTH_TOKEN`. An interactive start's auth errors SHALL NOT carry it.
 
 #### Scenario: Agent starts without a token
 - **WHEN** `lstk start --non-interactive` runs with no token set or stored
-- **THEN** it exits 1 and the output contains `authentication required` and `https://www.localstack.cloud/agents.md`
+- **THEN** it exits 1 and the output contains `authentication required` and `https://www.localstack.cloud/agents.md`, and names `LOCALSTACK_AUTH_TOKEN` only once
 
 ### Requirement: AI agents pointer in JSON start output
 The `--json` envelope of `lstk start` and bare `lstk` SHALL carry `data.agentsGuide` set to the agents guide URL, since JSON mode drops the plain-text summary lines.

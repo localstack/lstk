@@ -152,7 +152,7 @@ func start(ctx context.Context, rt runtime.Runtime, sink output.Sink, opts Start
 		if err != nil {
 			ev := output.ErrorEvent{Title: err.Error(), Code: output.ErrAuthRequired}
 			if !interactive { // interactive errors here are browser-login failures, not a missing token
-				ev.Actions = auth.AuthRequiredActions()
+				ev.Actions = []output.ErrorAction{auth.AgentsGuideAction()}
 			}
 			sink.Emit(ev)
 			return StartResult{}, output.NewSilentError(err)
@@ -242,7 +242,11 @@ func startOnce(ctx context.Context, rt runtime.Runtime, sink output.Sink, opts S
 		// Fail closed if the image no longer qualifies, e.g. removed since start().
 		if token == "" && !bundledLicense {
 			err := errors.New("authentication required: set LOCALSTACK_AUTH_TOKEN or run lstk login")
-			sink.Emit(output.ErrorEvent{Title: err.Error(), Code: output.ErrAuthRequired, Actions: auth.AuthRequiredActions()})
+			ev := output.ErrorEvent{Title: err.Error(), Code: output.ErrAuthRequired}
+			if !interactive {
+				ev.Actions = []output.ErrorAction{auth.AgentsGuideAction()}
+			}
+			sink.Emit(ev)
 			return StartResult{}, output.NewSilentError(err)
 		}
 		healthPath, err := c.HealthPath()

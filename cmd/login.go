@@ -42,9 +42,12 @@ func newLoginCmd(cfg *env.Env, tel *telemetry.Client, logger log.Logger) *cobra.
 			}
 			if !isInteractiveMode(cfg) {
 				output.NewPlainSink(os.Stdout).Emit(output.ErrorEvent{
-					Title:   "login requires an interactive terminal",
-					Code:    output.ErrAuthRequired,
-					Actions: auth.AuthRequiredActions(),
+					Title: "login requires an interactive terminal",
+					Code:  output.ErrAuthRequired,
+					Actions: []output.ErrorAction{
+						{Label: "Use an auth token instead:", Value: "export LOCALSTACK_AUTH_TOKEN=<token>"},
+						auth.AgentsGuideAction(),
+					},
 				})
 				return output.NewSilentError(fmt.Errorf("login requires an interactive terminal"))
 			}

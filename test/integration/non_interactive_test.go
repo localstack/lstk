@@ -1,6 +1,7 @@
 package integration_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/localstack/lstk/test/integration/env"
@@ -16,7 +17,7 @@ func TestNonInteractiveFlagBlocksLogin(t *testing.T) {
 	require.Error(t, err, "expected login --non-interactive to fail")
 	requireExitCode(t, 1, err)
 	assert.Contains(t, out, "login requires an interactive terminal")
-	assert.Contains(t, out, "LOCALSTACK_AUTH_TOKEN", "the error should name the non-interactive alternative")
+	assert.Contains(t, out, "export LOCALSTACK_AUTH_TOKEN=<token>", "the error should give a runnable non-interactive alternative")
 	assert.Contains(t, out, agentsMDURL, "an agent hitting this error should be pointed at the agent setup guide")
 }
 
@@ -43,6 +44,7 @@ func TestNonInteractiveFlagFailsWithoutToken(t *testing.T) {
 	requireExitCode(t, 1, err)
 	assert.Contains(t, out, "authentication required: set LOCALSTACK_AUTH_TOKEN or run in interactive mode")
 	assert.Contains(t, out, agentsMDURL, "an agent starting without a token should be pointed at the agent setup guide")
+	assert.Equal(t, 1, strings.Count(out, "LOCALSTACK_AUTH_TOKEN"), "the error title already names the token; the next steps must not repeat it")
 }
 
 func TestRootNonInteractiveFlagFailsWithoutToken(t *testing.T) {

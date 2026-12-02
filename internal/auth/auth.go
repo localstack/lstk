@@ -134,13 +134,10 @@ func AIAgentGuide() []output.MessageEvent {
 	}
 }
 
-// AuthRequiredActions are the next steps for a missing login where no browser
+// AgentsGuideAction is the next step for a missing login where no browser
 // login can run. The agents guide's headless setup covers getting a token.
-func AuthRequiredActions() []output.ErrorAction {
-	return []output.ErrorAction{
-		{Label: "Use an auth token instead:", Value: "set LOCALSTACK_AUTH_TOKEN"},
-		{Label: "Setting up an AI agent?", Value: AgentsGuideURL},
-	}
+func AgentsGuideAction() output.ErrorAction {
+	return output.ErrorAction{Label: "Setting up an AI agent?", Value: AgentsGuideURL}
 }
 
 // Logout removes the stored auth token from the keyring
