@@ -75,7 +75,6 @@ func TestAWSCommandAllowsNonAWSEndpoints(t *testing.T) {
 		{"lookalike host", []string{"s3", "ls", "--endpoint-url", "https://amazonaws.com.example.com"}},
 		{"suffix without a dot boundary", []string{"s3", "ls", "--endpoint-url", "https://notamazonaws.com"}},
 		{"command option sharing a letter with profile", []string{"s3api", "list-objects-v2", "--bucket", "b", "--prefix", "logs/"}},
-		{"endpoint without a value", []string{"s3", "ls", "--endpoint-url"}},
 		{"localstack profile", []string{"s3", "ls", "--profile", "localstack"}},
 		{"localstack profile, abbreviated with equals", []string{"--pro=localstack", "s3", "ls"}},
 	}

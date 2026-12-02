@@ -71,9 +71,6 @@ func FindRealAWSOption(args []string) (RefusedOption, bool) {
 // of one, or an IP address without an explicit port. A value without a scheme
 // is read as a host, so `s3.amazonaws.com` counts too.
 func refuseEndpoint(endpoint string) (RefusedOption, bool) {
-	if endpoint == "" {
-		return RefusedOption{}, false
-	}
 	if !strings.Contains(endpoint, "://") {
 		endpoint = "https://" + endpoint
 	}
