@@ -39,9 +39,10 @@ func newStatusCmd(cfg *env.Env) *cobra.Command {
 				return err
 			}
 
+			noResources, _ := cmd.Flags().GetBool("no-resources")
+			includeResources := !noResources
+
 			if cfg.JSON {
-				noResources, _ := cmd.Flags().GetBool("no-resources")
-				includeResources := !noResources
 				if target != nil {
 					return container.StatusExternalJSON(cmd.Context(), target, clients, sink, includeResources)
 				}
@@ -59,9 +60,9 @@ func newStatusCmd(cfg *env.Env) *cobra.Command {
 
 			if target != nil {
 				if isInteractiveMode(cfg) {
-					return ui.RunStatusExternal(cmd.Context(), target, clients)
+					return ui.RunStatusExternal(cmd.Context(), target, clients, includeResources)
 				}
-				return container.StatusExternal(cmd.Context(), target, clients, output.NewPlainSink(os.Stdout))
+				return container.StatusExternal(cmd.Context(), target, clients, output.NewPlainSink(os.Stdout), includeResources)
 			}
 
 			rt, err := runtime.NewDockerRuntime(cfg.DockerHost)
@@ -74,11 +75,11 @@ func newStatusCmd(cfg *env.Env) *cobra.Command {
 			}
 
 			if isInteractiveMode(cfg) {
-				return ui.RunStatus(cmd.Context(), rt, appCfg.Containers, cfg.LocalStackHost, clients)
+				return ui.RunStatus(cmd.Context(), rt, appCfg.Containers, cfg.LocalStackHost, clients, includeResources)
 			}
-			return container.Status(cmd.Context(), rt, appCfg.Containers, cfg.LocalStackHost, clients, output.NewPlainSink(os.Stdout))
+			return container.Status(cmd.Context(), rt, appCfg.Containers, cfg.LocalStackHost, clients, output.NewPlainSink(os.Stdout), includeResources)
 		},
 	}
-	cmd.Flags().Bool("no-resources", false, "Exclude deployed resource details (--json only)")
+	cmd.Flags().Bool("no-resources", false, "Exclude deployed resources")
 	return cmd
 }

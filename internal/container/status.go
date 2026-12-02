@@ -15,7 +15,7 @@ import (
 
 const statusTimeout = 10 * time.Second
 
-func Status(ctx context.Context, rt runtime.Runtime, containers []config.ContainerConfig, localStackHost string, clients map[config.EmulatorType]emulator.Client, sink output.Sink) error {
+func Status(ctx context.Context, rt runtime.Runtime, containers []config.ContainerConfig, localStackHost string, clients map[config.EmulatorType]emulator.Client, sink output.Sink, includeResources bool) error {
 	if err := rt.IsHealthy(ctx); err != nil {
 		rt.EmitUnhealthyError(sink, err)
 		return output.NewSilentError(fmt.Errorf("runtime not healthy: %w", err))
@@ -66,7 +66,9 @@ func Status(ctx context.Context, rt runtime.Runtime, containers []config.Contain
 			}
 
 			var fetchErr error
-			rows, fetchErr = client.FetchResources(ctx, baseURL)
+			if includeResources {
+				rows, fetchErr = client.FetchResources(ctx, baseURL)
+			}
 			sink.Emit(output.SpinnerStop())
 			if fetchErr != nil {
 				return fetchErr
@@ -82,7 +84,7 @@ func Status(ctx context.Context, rt runtime.Runtime, containers []config.Contain
 			Persistence:   c.Type == config.EmulatorAWS && isPersistenceEnabled(ctx, rt, name),
 		})
 
-		if c.Type == config.EmulatorAWS {
+		if includeResources && c.Type == config.EmulatorAWS {
 			emitResources(sink, rows)
 		}
 	}
@@ -99,7 +101,7 @@ func Status(ctx context.Context, rt runtime.Runtime, containers []config.Contain
 // FetchResources, identical to Status above), so there's no reason to omit
 // them here. It emits the same events in the same order as Status, so both
 // paths render identically through whichever sink the caller picked.
-func StatusExternal(ctx context.Context, target *endpoint.Target, clients map[config.EmulatorType]emulator.Client, sink output.Sink) error {
+func StatusExternal(ctx context.Context, target *endpoint.Target, clients map[config.EmulatorType]emulator.Client, sink output.Sink, includeResources bool) error {
 	var version string
 	var rows []emulator.Resource
 	if client, ok := clients[target.Type]; ok {
@@ -111,7 +113,9 @@ func StatusExternal(ctx context.Context, target *endpoint.Target, clients map[co
 		}
 
 		var fetchErr error
-		rows, fetchErr = client.FetchResources(ctx, target.URL)
+		if includeResources {
+			rows, fetchErr = client.FetchResources(ctx, target.URL)
+		}
 		sink.Emit(output.SpinnerStop())
 		if fetchErr != nil {
 			return fetchErr
@@ -124,7 +128,7 @@ func StatusExternal(ctx context.Context, target *endpoint.Target, clients map[co
 		Host:         target.URL,
 	})
 
-	if target.Type == config.EmulatorAWS {
+	if includeResources && target.Type == config.EmulatorAWS {
 		emitResources(sink, rows)
 	}
 

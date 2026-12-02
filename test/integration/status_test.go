@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -416,6 +417,56 @@ func TestStatusCommandJSONExternalEndpointResources(t *testing.T) {
 	assert.Equal(t, 1, data.Emulators[0].ResourceSummary.Resources)
 	require.Len(t, data.Emulators[0].Resources, 1)
 	assert.Equal(t, "my-test-bucket", data.Emulators[0].Resources[0].Name)
+}
+
+func TestStatusNoResourcesFlagHidesResources(t *testing.T) {
+	t.Parallel()
+	srv, resourceRequests := resourcesServer(t)
+	e := append(env.With(env.DisableEvents, "1").WithHome(t.TempDir()), unreachableDockerHost)
+
+	stdout, stderr, err := runLstk(t, testContext(t), t.TempDir(), e, "--endpoint-url", srv.URL, "status", "--no-resources")
+	require.NoError(t, err, "stderr: %s", stderr)
+
+	assert.Contains(t, stdout, "is running")
+	assert.NotContains(t, stdout, "my-test-bucket")
+	assert.NotContains(t, stdout, "No resources deployed")
+	assert.Zero(t, resourceRequests.Load(), "--no-resources should not fetch resources")
+}
+
+func TestStatusNoResourcesFlagHidesResourcesInTUI(t *testing.T) {
+	t.Parallel()
+	srv, resourceRequests := resourcesServer(t)
+	e := append(env.Environ(testEnvWithHome(t.TempDir(), "")).With(env.DisableEvents, "1"), unreachableDockerHost)
+
+	out, err := runLstkInPTY(t, testContext(t), e, "--endpoint-url", srv.URL, "status", "--no-resources")
+	require.NoError(t, err)
+
+	assert.Contains(t, out, "is running")
+	assert.NotContains(t, out, "my-test-bucket")
+	assert.NotContains(t, out, "No resources deployed")
+	assert.Zero(t, resourceRequests.Load(), "--no-resources should not fetch resources")
+}
+
+// resourcesServer is a mock AWS emulator with one deployed bucket. The counter
+// records how many times lstk asked it for resources.
+func resourcesServer(t *testing.T) (*httptest.Server, *atomic.Int32) {
+	t.Helper()
+	var resourceRequests atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/_localstack/health":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprintln(w, `{"version": "3.0.2", "services": {"s3": "available"}}`)
+		case "/_localstack/resources":
+			resourceRequests.Add(1)
+			w.Header().Set("Content-Type", "application/x-ndjson")
+			_, _ = fmt.Fprintln(w, `{"AWS::S3::Bucket": [{"region_name": "us-east-1", "account_id": "000000000000", "id": "my-test-bucket"}]}`)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv, &resourceRequests
 }
 
 func fetchSnowflakeVersion(t *testing.T, hostPort string) string {
