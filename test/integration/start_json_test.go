@@ -2,6 +2,7 @@ package integration_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -132,6 +133,24 @@ func TestStartCommandJSONPortConflict(t *testing.T) {
 	assert.Equal(t, "PORT_CONFLICT", envelope.Error.Code)
 	assert.Equal(t, "RUNTIME", envelope.Error.Category)
 	assert.False(t, envelope.Error.Retryable)
+}
+
+func TestStartCommandJSONEmulatorStartupError(t *testing.T) {
+	requireDocker(t)
+	ctx := testContext(t)
+	e, configFile, _ := setupStartupErrorEmulator(t, ctx)
+
+	stdout, _, err := runLstk(t, ctx, "", e, "--config", configFile, "start", "--json", "--timeout", "60s")
+	require.Error(t, err)
+	requireExitCode(t, 1, err)
+
+	envelope := decodeEnvelope(t, stdout)
+	assert.Equal(t, "error", envelope.Status)
+	require.NotNil(t, envelope.Error)
+	assert.Equal(t, "EMULATOR_START_FAILED", envelope.Error.Code)
+	assert.Contains(t, envelope.Error.Message, "STATE_VERSION_UNSUPPORTED")
+	assert.Contains(t, fmt.Sprint(envelope.Error.Details["summary"]), "lstk volume clear")
+	assert.NotContains(t, stdout, "LSTK_STARTUP_TIMEOUT")
 }
 
 func TestStartCommandJSONInvalidLicense(t *testing.T) {

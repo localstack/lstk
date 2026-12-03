@@ -283,6 +283,63 @@ func TestStartFailsWhenContainerNeverBecomesHealthy(t *testing.T) {
 	assert.Contains(t, combined, "lstk stop", "the guidance must point at lstk stop")
 }
 
+// An emulator that stays up but answers health with a 503 carrying
+// startup_error won't become ready until the user acts, so start stops waiting
+// at once and shows the emulator's reason instead of timing out (DEVX-1470).
+func TestStartStopsWaitingWhenEmulatorReportsStartupError(t *testing.T) {
+	requireDocker(t)
+	ctx := testContext(t)
+	e, configFile, containerName := setupStartupErrorEmulator(t, ctx)
+
+	begin := time.Now()
+	stdout, stderr, err := runLstk(t, ctx, "", e, "--config", configFile, "--non-interactive", "start", "--timeout", "60s")
+	elapsed := time.Since(begin)
+
+	require.Error(t, err)
+	requireExitCode(t, 1, err)
+	assert.Less(t, elapsed, 30*time.Second, "start must not wait out the deadline")
+	combined := stdout + stderr
+	assert.Contains(t, combined, "STATE_VERSION_UNSUPPORTED")
+	assert.Contains(t, combined, "Keep using the emulator version that saved this state")
+	assert.Contains(t, combined, "lstk volume clear")
+	assert.NotContains(t, combined, "LSTK_STARTUP_TIMEOUT")
+	assert.NotContains(t, combined, "did not become ready")
+
+	inspect, err := dockerClient.ContainerInspect(ctx, containerName, client.ContainerInspectOptions{})
+	require.NoError(t, err)
+	assert.True(t, inspect.Container.State.Running, "lstk must leave the emulator running")
+}
+
+// setupStartupErrorEmulator configures a Snowflake emulator backed by the
+// commitStartupErrorImage stand-in. Returns the env, config path and the name
+// the container will get.
+func setupStartupErrorEmulator(t *testing.T, ctx context.Context) ([]string, string, string) {
+	t.Helper()
+	cleanup()
+	t.Cleanup(cleanup)
+
+	imageRef := commitStartupErrorImage(t, ctx)
+	imageName, imageTag, ok := strings.Cut(imageRef, ":")
+	require.True(t, ok)
+
+	// The emulator is left running on purpose, under a tag-suffixed name the
+	// shared cleanup doesn't touch. Registered after the image cleanups so it
+	// runs before them.
+	containerName := "localstack-snowflake-" + imageTag
+	_, _ = dockerClient.ContainerRemove(ctx, containerName, client.ContainerRemoveOptions{Force: true})
+	t.Cleanup(func() {
+		_, _ = dockerClient.ContainerRemove(context.Background(), containerName, client.ContainerRemoveOptions{Force: true})
+	})
+
+	home := t.TempDir()
+	configFile := filepath.Join(home, "config.toml")
+	require.NoError(t, os.WriteFile(configFile,
+		[]byte(fmt.Sprintf("[[containers]]\ntype = \"snowflake\"\nport = \"4566\"\nimage = %q\ntag = %q\n", imageName, imageTag)), 0644))
+
+	e := append(testEnvWithHome(home, ""), string(env.AuthToken)+"=fake-token")
+	return e, configFile, containerName
+}
+
 // Interrupting a start while it awaits readiness (Ctrl+C / SIGINT) renders no
 // styled error — it is a deliberate abort — but must still be tracked as a
 // start_error lifecycle telemetry event, as it was before startup monitoring

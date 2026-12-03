@@ -1104,6 +1104,110 @@ func TestStartContainers_TimeoutEmitsErrorAndTelemetry(t *testing.T) {
 	}
 }
 
+const startupErrorHealthBody = `{"version":"0.4.0","services":{"snowflake":"available"},"startup_error":{"code":"STATE_VERSION_UNSUPPORTED","message":"Clear the saved state with lstk volume clear."}}`
+
+func healthServer(t *testing.T, status int, body string) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, body)
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func TestStartupMonitorAwait_StopsOnStartupError(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	mockRT := runtime.NewMockRuntime(ctrl)
+	mockRT.EXPECT().IsRunning(gomock.Any(), "cid").Return(true, nil).AnyTimes()
+	srv := healthServer(t, http.StatusServiceUnavailable, startupErrorHealthBody)
+
+	monitor := newStartupMonitor(mockRT, output.NewPlainSink(io.Discard), nil, time.Minute, false)
+	begin := time.Now()
+	err := monitor.await(context.Background(), "cid", srv.URL+"/_localstack/health", make(chan runtime.ExitResult))
+
+	var startupErr *emulatorStartupError
+	require.ErrorAs(t, err, &startupErr)
+	assert.Equal(t, "STATE_VERSION_UNSUPPORTED", startupErr.code)
+	assert.Equal(t, "Clear the saved state with lstk volume clear.", startupErr.message)
+	assert.Less(t, time.Since(begin), 5*time.Second, "must not wait for the deadline")
+}
+
+// A 503 that doesn't carry startup_error means "still starting".
+func TestStartupMonitorAwait_KeepsPollingOn503WithoutStartupError(t *testing.T) {
+	for name, body := range map[string]string{
+		"no startup_error":    `{"version":"0.4.0","services":{"snowflake":"initializing"}}`,
+		"empty startup_error": `{"startup_error":{}}`,
+		"not json":            `Service Unavailable`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			mockRT := runtime.NewMockRuntime(ctrl)
+			mockRT.EXPECT().IsRunning(gomock.Any(), "cid").Return(true, nil).AnyTimes()
+			srv := healthServer(t, http.StatusServiceUnavailable, body)
+
+			monitor := newStartupMonitor(mockRT, output.NewPlainSink(io.Discard), nil, 50*time.Millisecond, false)
+			err := monitor.await(context.Background(), "cid", srv.URL+"/_localstack/health", make(chan runtime.ExitResult))
+
+			var timeoutErr *startupTimeoutError
+			require.ErrorAs(t, err, &timeoutErr)
+		})
+	}
+}
+
+func TestStartContainers_StartupErrorShowsReasonWithoutTimeoutHint(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	mockRT := runtime.NewMockRuntime(ctrl)
+	mockRT.EXPECT().ImageEnv(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+
+	srv := healthServer(t, http.StatusServiceUnavailable, startupErrorHealthBody)
+	_, port, err := net.SplitHostPort(strings.TrimPrefix(srv.URL, "http://"))
+	require.NoError(t, err)
+
+	c := runtime.ContainerConfig{
+		Image:         "localstack/snowflake:latest",
+		Name:          "localstack-snowflake",
+		EmulatorType:  config.EmulatorSnowflake,
+		Tag:           "latest",
+		Port:          port,
+		ContainerPort: "4566/tcp",
+		HealthPath:    "/_localstack/health",
+	}
+	const containerID = "abc123"
+	mockRT.EXPECT().Start(gomock.Any(), withDefaultStopTimeout(c)).Return(containerID, (<-chan runtime.ExitResult)(make(chan runtime.ExitResult)), nil)
+	mockRT.EXPECT().StreamLogs(gomock.Any(), containerID, gomock.Any(), true, "all").
+		DoAndReturn(func(_ context.Context, _ string, out io.Writer, _ bool, _ string) error {
+			_, _ = io.WriteString(out, "WARN health probe failed: default account runtime missing\n")
+			return nil
+		})
+	mockRT.EXPECT().IsRunning(gomock.Any(), containerID).Return(true, nil).AnyTimes()
+
+	tel, capturedEvents := newCapturingTelClient(t)
+
+	var out bytes.Buffer
+	err = startContainers(context.Background(), mockRT, output.NewPlainSink(&out), tel, []runtime.ContainerConfig{c}, map[string]bool{}, time.Minute, false, false)
+	tel.Close()
+
+	require.Error(t, err)
+	assert.True(t, output.IsSilent(err))
+	got := out.String()
+	assert.Contains(t, got, "STATE_VERSION_UNSUPPORTED")
+	assert.Contains(t, got, "Clear the saved state with lstk volume clear.")
+	assert.Contains(t, got, "lstk stop")
+	assert.NotContains(t, got, "LSTK_STARTUP_TIMEOUT")
+	assert.NotContains(t, got, "health probe failed", "the log tail only buries the reason")
+
+	select {
+	case ev := <-capturedEvents:
+		payload, ok := ev["payload"].(map[string]any)
+		require.True(t, ok)
+		assert.Equal(t, telemetry.ErrCodeStartFailed, payload["error_code"])
+		assert.Contains(t, payload["error_msg"], "STATE_VERSION_UNSUPPORTED")
+	default:
+		t.Fatal("no telemetry event received")
+	}
+}
+
 func TestLastLogLines(t *testing.T) {
 	assert.Equal(t, "", lastLogLines("", 5))
 	assert.Equal(t, "a\nb", lastLogLines("a\nb\n", 5))

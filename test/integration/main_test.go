@@ -1,6 +1,7 @@
 package integration_test
 
 import (
+	"archive/tar"
 	"bytes"
 	"context"
 	"errors"
@@ -302,13 +303,46 @@ func commitNeverHealthyImage(t *testing.T, ctx context.Context) string {
 	return imageRef
 }
 
+// commitStartupErrorImage builds a local-only image that stays running and
+// answers /_localstack/health on 4566 with a 503 carrying startupErrorBody, like
+// an emulator that refuses its saved state. The pinned tag skips the pull (see
+// commitNeverHealthyImage). Returns the image reference.
+func commitStartupErrorImage(t *testing.T, ctx context.Context) string {
+	t.Helper()
+
+	const imageRef = "lstk-startup-error:0.0.1"
+	conf := "server {\n" +
+		"    listen 4566;\n" +
+		"    location /_localstack/health {\n" +
+		"        default_type application/json;\n" +
+		"        return 503 '" + startupErrorBody + "';\n" +
+		"    }\n" +
+		"}\n"
+	commitTestImageFrom(t, ctx, "nginx:alpine", imageRef, "lstk-startup-error-src",
+		map[string]string{"etc/nginx/conf.d/default.conf": conf})
+	return imageRef
+}
+
+// startupErrorBody is the health response of an emulator that won't become
+// ready until the user acts (snowflake-rs, LAV-8842).
+const startupErrorBody = `{"version":"0.4.0+c0b157a","edition":"pro","services":{"snowflake":"available"},` +
+	`"startup_error":{"code":"STATE_VERSION_UNSUPPORTED","message":"Keep using the emulator version that saved this state, or stop the emulator and deliberately clear the saved state with ` +
+	"`lstk volume clear`" + ` (or remove the volume mounted at ` + "`/var/lib/localstack`" + ` if using another launcher). Clearing the state discards saved data."}}`
+
 // commitTestImage commits a local-only image named imageRef from testImage, with
 // the given Dockerfile changes, through a source container named sourceName.
 // The image and its source container are removed on test cleanup.
 func commitTestImage(t *testing.T, ctx context.Context, imageRef, sourceName string, changes ...string) {
 	t.Helper()
+	commitTestImageFrom(t, ctx, testImage, imageRef, sourceName, nil, changes...)
+}
 
-	reader, err := dockerClient.ImagePull(ctx, testImage, client.ImagePullOptions{})
+// commitTestImageFrom is commitTestImage on top of baseImage, with files
+// (container path relative to "/" → content) written into the image.
+func commitTestImageFrom(t *testing.T, ctx context.Context, baseImage, imageRef, sourceName string, files map[string]string, changes ...string) {
+	t.Helper()
+
+	reader, err := dockerClient.ImagePull(ctx, baseImage, client.ImagePullOptions{})
 	require.NoError(t, err, "failed to pull test image")
 	_, _ = io.Copy(io.Discard, reader)
 	_ = reader.Close()
@@ -316,13 +350,26 @@ func commitTestImage(t *testing.T, ctx context.Context, imageRef, sourceName str
 	// A run that was killed may have left the source container behind.
 	_, _ = dockerClient.ContainerRemove(ctx, sourceName, client.ContainerRemoveOptions{Force: true})
 	resp, err := dockerClient.ContainerCreate(ctx, client.ContainerCreateOptions{
-		Config: &container.Config{Image: testImage},
+		Config: &container.Config{Image: baseImage},
 		Name:   sourceName,
 	})
 	require.NoError(t, err, "failed to create source container")
 	t.Cleanup(func() {
 		_, _ = dockerClient.ContainerRemove(context.Background(), resp.ID, client.ContainerRemoveOptions{Force: true})
 	})
+
+	if len(files) > 0 {
+		var buf bytes.Buffer
+		tw := tar.NewWriter(&buf)
+		for name, content := range files {
+			require.NoError(t, tw.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(content))}))
+			_, err := tw.Write([]byte(content))
+			require.NoError(t, err)
+		}
+		require.NoError(t, tw.Close())
+		_, err = dockerClient.CopyToContainer(ctx, resp.ID, client.CopyToContainerOptions{DestinationPath: "/", Content: &buf})
+		require.NoError(t, err, "failed to copy files into source container")
+	}
 
 	_, err = dockerClient.ContainerCommit(ctx, resp.ID, client.ContainerCommitOptions{
 		Reference: imageRef,
