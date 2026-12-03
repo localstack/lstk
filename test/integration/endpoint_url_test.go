@@ -285,7 +285,7 @@ func TestStatusEndpointURLShowsResources(t *testing.T) {
 	e := env.With(env.DisableEvents, "1").WithHome(t.TempDir())
 	e = append(e, unreachableDockerHost)
 
-	stdout, stderr, err := runLstk(t, testContext(t), t.TempDir(), e, "--endpoint-url", srv.URL, "status")
+	stdout, stderr, err := runLstk(t, testContext(t), t.TempDir(), e, "--endpoint-url", srv.URL, "status", "--resources")
 	require.NoError(t, err, "stderr: %s", stderr)
 	snap.Match(t, sanitizeOutput(stdout))
 }
@@ -316,7 +316,7 @@ func TestStatusEndpointURLInteractiveRendersTUI(t *testing.T) {
 	defer srv.Close()
 
 	e := append(env.Environ(testEnvWithHome(t.TempDir(), "")).With(env.DisableEvents, "1"), unreachableDockerHost)
-	p := startLstkInPTY(t, testContext(t), e, "--endpoint-url", srv.URL, "status")
+	p := startLstkInPTY(t, testContext(t), e, "--endpoint-url", srv.URL, "status", "--resources")
 	_, err := p.wait()
 	require.NoError(t, err)
 

@@ -21,8 +21,8 @@ import (
 func newStatusCmd(cfg *env.Env) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:         "status",
-		Short:       "Show emulator status and deployed resources",
-		Long:        "Show the status of a running emulator and its deployed resources",
+		Short:       "Show emulator status",
+		Long:        "Show the status of a running emulator. Use --resources to also list its deployed resources.",
 		PreRunE:     initConfigDeferCreate(nil),
 		Annotations: map[string]string{jsonSupportedAnnotation: "true"},
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -39,9 +39,12 @@ func newStatusCmd(cfg *env.Env) *cobra.Command {
 				return err
 			}
 
+			includeResources, err := cmd.Flags().GetBool("resources")
+			if err != nil {
+				return err
+			}
+
 			if cfg.JSON {
-				noResources, _ := cmd.Flags().GetBool("no-resources")
-				includeResources := !noResources
 				if target != nil {
 					return container.StatusExternalJSON(cmd.Context(), target, clients, sink, includeResources)
 				}
@@ -59,9 +62,9 @@ func newStatusCmd(cfg *env.Env) *cobra.Command {
 
 			if target != nil {
 				if isInteractiveMode(cfg) {
-					return ui.RunStatusExternal(cmd.Context(), target, clients)
+					return ui.RunStatusExternal(cmd.Context(), target, clients, includeResources)
 				}
-				return container.StatusExternal(cmd.Context(), target, clients, output.NewPlainSink(os.Stdout))
+				return container.StatusExternal(cmd.Context(), target, clients, output.NewPlainSink(os.Stdout), includeResources)
 			}
 
 			rt, err := runtime.NewDockerRuntime(cfg.DockerHost)
@@ -74,11 +77,15 @@ func newStatusCmd(cfg *env.Env) *cobra.Command {
 			}
 
 			if isInteractiveMode(cfg) {
-				return ui.RunStatus(cmd.Context(), rt, appCfg.Containers, cfg.LocalStackHost, clients)
+				return ui.RunStatus(cmd.Context(), rt, appCfg.Containers, cfg.LocalStackHost, clients, includeResources)
 			}
-			return container.Status(cmd.Context(), rt, appCfg.Containers, cfg.LocalStackHost, clients, output.NewPlainSink(os.Stdout))
+			return container.Status(cmd.Context(), rt, appCfg.Containers, cfg.LocalStackHost, clients, output.NewPlainSink(os.Stdout), includeResources)
 		},
 	}
-	cmd.Flags().Bool("no-resources", false, "Exclude deployed resource details (--json only)")
+	cmd.Flags().Bool("resources", false, "Include deployed resources (AWS only)")
+	// Excluding resources is the default; the flag stays for callers that pass it, such as the VS Code extension.
+	cmd.Flags().Bool("no-resources", false, "Exclude deployed resources")
+	cmd.Flags().Lookup("no-resources").Hidden = true
+	cmd.MarkFlagsMutuallyExclusive("resources", "no-resources")
 	return cmd
 }

@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -67,7 +68,7 @@ func TestStatusCommandShowsResourcesWhenRunning(t *testing.T) {
 	require.NoError(t, err, "failed to create SQS queue")
 
 	analyticsSrv, events := mockAnalyticsServer(t)
-	stdout, stderr, err := runLstk(t, ctx, "", env.With(env.AnalyticsEndpoint, analyticsSrv.URL), "status")
+	stdout, stderr, err := runLstk(t, ctx, "", env.With(env.AnalyticsEndpoint, analyticsSrv.URL), "status", "--resources")
 	require.NoError(t, err, "lstk status failed: %s", stderr)
 	requireExitCode(t, 0, err)
 	// Not a snapshot: this test needs a real auth token and a live emulator,
@@ -229,7 +230,7 @@ func TestStatusCommandShowsNoResourcesWhenEmpty(t *testing.T) {
 	}))
 	defer server.Close()
 
-	stdout, stderr, err := runLstk(t, ctx, "", env.With(env.LocalStackHost, lsHost(server)), "status")
+	stdout, stderr, err := runLstk(t, ctx, "", env.With(env.LocalStackHost, lsHost(server)), "status", "--resources")
 	require.NoError(t, err, "lstk status failed: %s", stderr)
 	requireExitCode(t, 0, err)
 	assert.Contains(t, stdout, "No resources deployed")
@@ -287,8 +288,7 @@ func TestStatusCommandJSONRunning(t *testing.T) {
 	assert.Equal(t, containerName, e.Name)
 	assert.Equal(t, "4.14.1", e.Version)
 	assert.NotEmpty(t, e.Host)
-	require.NotNil(t, e.ResourceSummary, "resources should be included by default")
-	assert.Equal(t, 0, e.ResourceSummary.Resources)
+	assert.Nil(t, e.ResourceSummary, "resources should be excluded by default")
 }
 
 func TestStatusCommandJSONNotRunning(t *testing.T) {
@@ -395,8 +395,8 @@ func TestStatusCommandJSONExternalEndpointResources(t *testing.T) {
 	e := env.With(env.DisableEvents, "1").WithHome(t.TempDir())
 	e = append(e, unreachableDockerHost)
 
-	stdout, stderr, err := runLstk(t, testContext(t), t.TempDir(), e, "--endpoint-url", srv.URL, "status", "--json")
-	require.NoError(t, err, "lstk status --json --endpoint-url failed: %s", stderr)
+	stdout, stderr, err := runLstk(t, testContext(t), t.TempDir(), e, "--endpoint-url", srv.URL, "status", "--json", "--resources")
+	require.NoError(t, err, "lstk status --json --resources --endpoint-url failed: %s", stderr)
 	requireExitCode(t, 0, err)
 
 	envelope := decodeEnvelope(t, stdout)
@@ -416,6 +416,135 @@ func TestStatusCommandJSONExternalEndpointResources(t *testing.T) {
 	assert.Equal(t, 1, data.Emulators[0].ResourceSummary.Resources)
 	require.Len(t, data.Emulators[0].Resources, 1)
 	assert.Equal(t, "my-test-bucket", data.Emulators[0].Resources[0].Name)
+}
+
+// Resources are left out unless --resources is passed. --no-resources matches
+// the default and stays accepted because callers such as the VS Code extension
+// pass it.
+func TestStatusCommandHidesResourcesByDefault(t *testing.T) {
+	requireDocker(t)
+	cleanup()
+	t.Cleanup(cleanup)
+
+	startTestContainer(t, testContext(t))
+
+	for _, tc := range hiddenResourcesCases() {
+		t.Run(tc.name, func(t *testing.T) {
+			srv, resourceRequests := resourcesServer(t)
+			e := statusTestEnv(t).With(env.LocalStackHost, lsHost(srv))
+
+			out := runStatus(t, tc.interactive, e, append([]string{"status"}, tc.flags...)...)
+
+			assertResourcesHidden(t, out, resourceRequests)
+		})
+	}
+}
+
+func TestStatusEndpointURLHidesResourcesByDefault(t *testing.T) {
+	t.Parallel()
+	for _, tc := range hiddenResourcesCases() {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, resourceRequests := resourcesServer(t)
+			e := append(statusTestEnv(t), unreachableDockerHost)
+
+			out := runStatus(t, tc.interactive, e, append([]string{"--endpoint-url", srv.URL, "status"}, tc.flags...)...)
+
+			assertResourcesHidden(t, out, resourceRequests)
+		})
+	}
+}
+
+func TestStatusCommandJSONHidesResourcesByDefault(t *testing.T) {
+	t.Parallel()
+	srv, resourceRequests := resourcesServer(t)
+	e := append(statusTestEnv(t), unreachableDockerHost)
+
+	stdout, stderr, err := runLstk(t, testContext(t), t.TempDir(), e, "--endpoint-url", srv.URL, "status", "--json")
+	require.NoError(t, err, "stderr: %s", stderr)
+
+	var data struct {
+		Emulators []map[string]json.RawMessage `json:"emulators"`
+	}
+	require.NoError(t, json.Unmarshal(decodeEnvelope(t, stdout).Data, &data))
+	require.Len(t, data.Emulators, 1)
+	assert.NotContains(t, data.Emulators[0], "resourceSummary")
+	assert.NotContains(t, data.Emulators[0], "resources")
+	assert.Zero(t, resourceRequests.Load(), "status --json should only fetch resources with --resources")
+}
+
+func TestStatusRejectsResourcesWithNoResources(t *testing.T) {
+	t.Parallel()
+	srv, resourceRequests := resourcesServer(t)
+	e := append(statusTestEnv(t), unreachableDockerHost)
+
+	_, stderr, err := runLstk(t, testContext(t), t.TempDir(), e, "--endpoint-url", srv.URL, "status", "--resources", "--no-resources")
+	requireExitCode(t, 1, err)
+	assert.Contains(t, stderr, "[resources no-resources]")
+	assert.Zero(t, resourceRequests.Load())
+}
+
+type hiddenResourcesCase struct {
+	name        string
+	interactive bool
+	flags       []string
+}
+
+func hiddenResourcesCases() []hiddenResourcesCase {
+	return []hiddenResourcesCase{
+		{name: "plain"},
+		{name: "plain --no-resources", flags: []string{"--no-resources"}},
+		{name: "interactive", interactive: true},
+		{name: "interactive --no-resources", interactive: true, flags: []string{"--no-resources"}},
+	}
+}
+
+func statusTestEnv(t *testing.T) env.Environ {
+	t.Helper()
+	return env.Environ(testEnvWithHome(t.TempDir(), "")).With(env.DisableEvents, "1")
+}
+
+// runStatus runs lstk with plain output, or in a PTY so it renders the TUI.
+func runStatus(t *testing.T, interactive bool, e env.Environ, args ...string) string {
+	t.Helper()
+	if interactive {
+		out, err := runLstkInPTY(t, testContext(t), e, args...)
+		require.NoError(t, err)
+		return out
+	}
+	stdout, stderr, err := runLstk(t, testContext(t), t.TempDir(), e, args...)
+	require.NoError(t, err, "stderr: %s", stderr)
+	return stdout
+}
+
+func assertResourcesHidden(t *testing.T, out string, resourceRequests *atomic.Int32) {
+	t.Helper()
+	assert.Contains(t, out, "is running")
+	assert.NotContains(t, out, "my-test-bucket")
+	assert.NotContains(t, out, "No resources deployed")
+	assert.Zero(t, resourceRequests.Load(), "status should only fetch resources with --resources")
+}
+
+// resourcesServer is a mock AWS emulator with one deployed bucket. The counter
+// records how many times lstk asked it for resources.
+func resourcesServer(t *testing.T) (*httptest.Server, *atomic.Int32) {
+	t.Helper()
+	var resourceRequests atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/_localstack/health":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprintln(w, `{"version": "3.0.2", "services": {"s3": "available"}}`)
+		case "/_localstack/resources":
+			resourceRequests.Add(1)
+			w.Header().Set("Content-Type", "application/x-ndjson")
+			_, _ = fmt.Fprintln(w, `{"AWS::S3::Bucket": [{"region_name": "us-east-1", "account_id": "000000000000", "id": "my-test-bucket"}]}`)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv, &resourceRequests
 }
 
 func fetchSnowflakeVersion(t *testing.T, hostPort string) string {

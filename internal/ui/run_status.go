@@ -18,13 +18,13 @@ import (
 // (--endpoint-url and friends). Targeting an emulator lstk didn't start
 // changes which facts are available, not how they're rendered, so the
 // interactive path stays the TUI here too.
-func RunStatusExternal(parentCtx context.Context, target *endpoint.Target, clients map[config.EmulatorType]emulator.Client) error {
+func RunStatusExternal(parentCtx context.Context, target *endpoint.Target, clients map[config.EmulatorType]emulator.Client, includeResources bool) error {
 	return runWithTUI(parentCtx, withoutHeader(), func(ctx context.Context, sink output.Sink) error {
-		return container.StatusExternal(ctx, target, clients, sink)
+		return container.StatusExternal(ctx, target, clients, sink, includeResources)
 	})
 }
 
-func RunStatus(parentCtx context.Context, rt runtime.Runtime, containers []config.ContainerConfig, localStackHost string, clients map[config.EmulatorType]emulator.Client) error {
+func RunStatus(parentCtx context.Context, rt runtime.Runtime, containers []config.ContainerConfig, localStackHost string, clients map[config.EmulatorType]emulator.Client, includeResources bool) error {
 	ctx, cancel := context.WithCancel(parentCtx)
 	defer cancel()
 
@@ -33,7 +33,7 @@ func RunStatus(parentCtx context.Context, rt runtime.Runtime, containers []confi
 	runErrCh := make(chan error, 1)
 
 	go func() {
-		err := container.Status(ctx, rt, containers, localStackHost, clients, output.NewTUISink(programSender{p: p}))
+		err := container.Status(ctx, rt, containers, localStackHost, clients, output.NewTUISink(programSender{p: p}), includeResources)
 		if err != nil && !errors.Is(err, context.Canceled) {
 			p.Send(runErrMsg{err: err})
 		} else {
