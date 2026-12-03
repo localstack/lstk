@@ -94,13 +94,14 @@ func Status(ctx context.Context, rt runtime.Runtime, containers []config.Contain
 
 // StatusExternal renders status for an externally-managed endpoint
 // (--endpoint-url/LSTK_ENDPOINT_URL/AWS_ENDPOINT_URL): reachability, detected
-// type, reported version, and — for an AWS-typed target, when requested —
-// deployed resources, without the Docker-derived facts (container name, uptime, persistence, bound
-// port) that don't exist for an emulator lstk didn't start. Deployed resources
-// are not Docker-derived (they're an ordinary emulator API call via
-// FetchResources, identical to Status above), so there's no reason to omit
-// them here. It emits the same events in the same order as Status, so both
-// paths render identically through whichever sink the caller picked.
+// type, reported version and (for an AWS-typed target, when requested)
+// deployed resources, without the Docker-derived facts (container name,
+// uptime, persistence, bound port) that don't exist for an emulator lstk
+// didn't start. Deployed resources are not Docker-derived (they're an ordinary
+// emulator API call via FetchResources, identical to Status above), so there's
+// no reason to omit them here. It emits the same events in the same order as
+// Status, so both paths render identically through whichever sink the caller
+// picked.
 func StatusExternal(ctx context.Context, target *endpoint.Target, clients map[config.EmulatorType]emulator.Client, sink output.Sink, includeResources bool) error {
 	var version string
 	var rows []emulator.Resource
