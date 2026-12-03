@@ -418,37 +418,47 @@ func TestStatusCommandJSONExternalEndpointResources(t *testing.T) {
 	assert.Equal(t, "my-test-bucket", data.Emulators[0].Resources[0].Name)
 }
 
-func TestStatusHidesResourcesByDefault(t *testing.T) {
-	t.Parallel()
-	srv, resourceRequests := resourcesServer(t)
-	e := append(env.With(env.DisableEvents, "1").WithHome(t.TempDir()), unreachableDockerHost)
+// Resources are left out unless --resources is passed. --no-resources matches
+// the default and stays accepted because callers such as the VS Code extension
+// pass it.
+func TestStatusCommandHidesResourcesByDefault(t *testing.T) {
+	requireDocker(t)
+	cleanup()
+	t.Cleanup(cleanup)
 
-	stdout, stderr, err := runLstk(t, testContext(t), t.TempDir(), e, "--endpoint-url", srv.URL, "status")
-	require.NoError(t, err, "stderr: %s", stderr)
+	startTestContainer(t, testContext(t))
 
-	assert.Contains(t, stdout, "is running")
-	assert.NotContains(t, stdout, "my-test-bucket")
-	assert.NotContains(t, stdout, "No resources deployed")
-	assert.Zero(t, resourceRequests.Load(), "status should only fetch resources with --resources")
+	for _, tc := range hiddenResourcesCases() {
+		t.Run(tc.name, func(t *testing.T) {
+			srv, resourceRequests := resourcesServer(t)
+			e := statusTestEnv(t).With(env.LocalStackHost, lsHost(srv))
+
+			out := runStatus(t, tc.interactive, e, append([]string{"status"}, tc.flags...)...)
+
+			assertResourcesHidden(t, out, resourceRequests)
+		})
+	}
 }
 
-func TestStatusHidesResourcesByDefaultInTUI(t *testing.T) {
+func TestStatusEndpointURLHidesResourcesByDefault(t *testing.T) {
 	t.Parallel()
-	srv, resourceRequests := resourcesServer(t)
-	e := append(env.Environ(testEnvWithHome(t.TempDir(), "")).With(env.DisableEvents, "1"), unreachableDockerHost)
+	for _, tc := range hiddenResourcesCases() {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, resourceRequests := resourcesServer(t)
+			e := append(statusTestEnv(t), unreachableDockerHost)
 
-	out, err := runLstkInPTY(t, testContext(t), e, "--endpoint-url", srv.URL, "status")
-	require.NoError(t, err)
+			out := runStatus(t, tc.interactive, e, append([]string{"--endpoint-url", srv.URL, "status"}, tc.flags...)...)
 
-	assert.Contains(t, out, "is running")
-	assert.NotContains(t, out, "my-test-bucket")
-	assert.Zero(t, resourceRequests.Load(), "status should only fetch resources with --resources")
+			assertResourcesHidden(t, out, resourceRequests)
+		})
+	}
 }
 
 func TestStatusCommandJSONHidesResourcesByDefault(t *testing.T) {
 	t.Parallel()
 	srv, resourceRequests := resourcesServer(t)
-	e := append(env.With(env.DisableEvents, "1").WithHome(t.TempDir()), unreachableDockerHost)
+	e := append(statusTestEnv(t), unreachableDockerHost)
 
 	stdout, stderr, err := runLstk(t, testContext(t), t.TempDir(), e, "--endpoint-url", srv.URL, "status", "--json")
 	require.NoError(t, err, "stderr: %s", stderr)
@@ -466,7 +476,7 @@ func TestStatusCommandJSONHidesResourcesByDefault(t *testing.T) {
 func TestStatusRejectsResourcesWithNoResources(t *testing.T) {
 	t.Parallel()
 	srv, resourceRequests := resourcesServer(t)
-	e := append(env.With(env.DisableEvents, "1").WithHome(t.TempDir()), unreachableDockerHost)
+	e := append(statusTestEnv(t), unreachableDockerHost)
 
 	_, stderr, err := runLstk(t, testContext(t), t.TempDir(), e, "--endpoint-url", srv.URL, "status", "--resources", "--no-resources")
 	requireExitCode(t, 1, err)
@@ -474,34 +484,45 @@ func TestStatusRejectsResourcesWithNoResources(t *testing.T) {
 	assert.Zero(t, resourceRequests.Load())
 }
 
-// --no-resources is the default now; it stays accepted because callers such as
-// the VS Code extension pass it.
-func TestStatusNoResourcesFlagHidesResources(t *testing.T) {
-	t.Parallel()
-	srv, resourceRequests := resourcesServer(t)
-	e := append(env.With(env.DisableEvents, "1").WithHome(t.TempDir()), unreachableDockerHost)
-
-	stdout, stderr, err := runLstk(t, testContext(t), t.TempDir(), e, "--endpoint-url", srv.URL, "status", "--no-resources")
-	require.NoError(t, err, "stderr: %s", stderr)
-
-	assert.Contains(t, stdout, "is running")
-	assert.NotContains(t, stdout, "my-test-bucket")
-	assert.NotContains(t, stdout, "No resources deployed")
-	assert.Zero(t, resourceRequests.Load(), "--no-resources should not fetch resources")
+type hiddenResourcesCase struct {
+	name        string
+	interactive bool
+	flags       []string
 }
 
-func TestStatusNoResourcesFlagHidesResourcesInTUI(t *testing.T) {
-	t.Parallel()
-	srv, resourceRequests := resourcesServer(t)
-	e := append(env.Environ(testEnvWithHome(t.TempDir(), "")).With(env.DisableEvents, "1"), unreachableDockerHost)
+func hiddenResourcesCases() []hiddenResourcesCase {
+	return []hiddenResourcesCase{
+		{name: "plain"},
+		{name: "plain --no-resources", flags: []string{"--no-resources"}},
+		{name: "interactive", interactive: true},
+		{name: "interactive --no-resources", interactive: true, flags: []string{"--no-resources"}},
+	}
+}
 
-	out, err := runLstkInPTY(t, testContext(t), e, "--endpoint-url", srv.URL, "status", "--no-resources")
-	require.NoError(t, err)
+func statusTestEnv(t *testing.T) env.Environ {
+	t.Helper()
+	return env.Environ(testEnvWithHome(t.TempDir(), "")).With(env.DisableEvents, "1")
+}
 
+// runStatus runs lstk with plain output, or in a PTY so it renders the TUI.
+func runStatus(t *testing.T, interactive bool, e env.Environ, args ...string) string {
+	t.Helper()
+	if interactive {
+		out, err := runLstkInPTY(t, testContext(t), e, args...)
+		require.NoError(t, err)
+		return out
+	}
+	stdout, stderr, err := runLstk(t, testContext(t), t.TempDir(), e, args...)
+	require.NoError(t, err, "stderr: %s", stderr)
+	return stdout
+}
+
+func assertResourcesHidden(t *testing.T, out string, resourceRequests *atomic.Int32) {
+	t.Helper()
 	assert.Contains(t, out, "is running")
 	assert.NotContains(t, out, "my-test-bucket")
 	assert.NotContains(t, out, "No resources deployed")
-	assert.Zero(t, resourceRequests.Load(), "--no-resources should not fetch resources")
+	assert.Zero(t, resourceRequests.Load(), "status should only fetch resources with --resources")
 }
 
 // resourcesServer is a mock AWS emulator with one deployed bucket. The counter
