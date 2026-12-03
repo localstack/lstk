@@ -2,8 +2,10 @@ package container
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -886,6 +888,7 @@ func startContainers(ctx context.Context, rt runtime.Runtime, sink output.Sink, 
 // startup output, read after the follow-goroutine's final flush.
 func (m *startupMonitor) handleFailure(ctx context.Context, c runtime.ContainerConfig, err error, logs string) error {
 	errCode := telemetry.ErrCodeStartFailed
+	var startupErr *emulatorStartupError
 
 	switch {
 	// A self-validating emulator (Snowflake/Azure) whose license does not cover
@@ -901,6 +904,18 @@ func (m *startupMonitor) handleFailure(ctx context.Context, c runtime.ContainerC
 			Code: output.ErrLicenseNotCovered,
 		})
 		err = &licenseNotCoveredError{}
+
+	// The emulator's own message says how to recover; the log tail would only
+	// bury it under health-probe noise.
+	case errors.As(err, &startupErr):
+		m.sink.Emit(output.ErrorEvent{
+			Title:   fmt.Sprintf("The %s emulator can't start: %s", c.EmulatorType.ShortName(), startupErr.code),
+			Summary: startupErr.message,
+			Actions: []output.ErrorAction{
+				{Label: "Stop LocalStack:", Value: "lstk stop"},
+			},
+			Code: output.ErrEmulatorStartFailed,
+		})
 
 	case isStartupTimeout(err):
 		errCode = telemetry.ErrCodeStartTimeout
@@ -1634,6 +1649,42 @@ func (e *startupTimeoutError) Error() string {
 	return fmt.Sprintf("LocalStack did not become ready within %s", e.timeout)
 }
 
+// emulatorStartupError is returned by startupMonitor.await when the emulator
+// stays up but reports, through a startup_error in its non-200 health response,
+// that it won't become ready until the user acts. Codes are not matched on
+// purpose, so new codes and emulators adopting the field need no lstk change.
+type emulatorStartupError struct {
+	code    string
+	message string
+}
+
+func (e *emulatorStartupError) Error() string {
+	return fmt.Sprintf("emulator reported startup error %s: %s", e.code, e.message)
+}
+
+// maxHealthBodyBytes bounds how much of a non-200 health response is read when
+// looking for a startup_error.
+const maxHealthBodyBytes = 64 * 1024
+
+// parseStartupError returns the startup_error carried by a health response
+// body, or nil when there is none (the emulator is still starting).
+func parseStartupError(body io.Reader) *emulatorStartupError {
+	var health struct {
+		StartupError *struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		} `json:"startup_error"`
+	}
+	if err := json.NewDecoder(io.LimitReader(body, maxHealthBodyBytes)).Decode(&health); err != nil {
+		return nil
+	}
+	se := health.StartupError
+	if se == nil || (se.Code == "" && se.Message == "") {
+		return nil
+	}
+	return &emulatorStartupError{code: se.Code, message: se.Message}
+}
+
 // maxStartupLogBytes bounds how much of a failing container's log tail is buffered
 // to explain a crash during startup.
 const maxStartupLogBytes = 64 * 1024
@@ -1686,6 +1737,8 @@ func newStartupMonitor(rt runtime.Runtime, sink output.Sink, tel *telemetry.Clie
 //   - Success: health endpoint returns 200 (LocalStack is ready) → nil.
 //   - Exit: the container stops running before becoming healthy →
 //     *containerExitedError (exit code from exitCh when available, else -1).
+//   - Startup error: a non-200 health response carries a startup_error →
+//     *emulatorStartupError, at once. The container is left running.
 //   - Timeout: the container stays running but is not healthy within the
 //     deadline → *startupTimeoutError. In interactive mode the user is prompted
 //     first (keep waiting re-arms the deadline; stop stops the container).
@@ -1729,18 +1782,20 @@ func (m *startupMonitor) await(ctx context.Context, containerID, healthURL strin
 		}
 
 		resp, gerr := client.Get(healthURL)
-		if gerr == nil && resp.StatusCode == http.StatusOK {
-			if cerr := resp.Body.Close(); cerr != nil {
-				m.sink.Emit(output.MessageEvent{Severity: output.SeverityWarning, Text: fmt.Sprintf("failed to close response body: %v", cerr)})
-			}
-			return true, nil
+		if gerr != nil {
+			return false, nil
 		}
-		if resp != nil {
-			if cerr := resp.Body.Close(); cerr != nil {
-				m.sink.Emit(output.MessageEvent{Severity: output.SeverityWarning, Text: fmt.Sprintf("failed to close response body: %v", cerr)})
-			}
+		var startupErr *emulatorStartupError
+		if resp.StatusCode != http.StatusOK {
+			startupErr = parseStartupError(resp.Body)
 		}
-		return false, nil
+		if cerr := resp.Body.Close(); cerr != nil {
+			m.sink.Emit(output.MessageEvent{Severity: output.SeverityWarning, Text: fmt.Sprintf("failed to close response body: %v", cerr)})
+		}
+		if startupErr != nil {
+			return false, startupErr
+		}
+		return resp.StatusCode == http.StatusOK, nil
 	}
 
 	// Probe once before the first tick so a fast start is caught promptly.
