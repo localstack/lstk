@@ -1,10 +1,9 @@
 name: Dependabot Auto-merge
 
 on:
-  # Not pull_request_target: GitHub blocks it in public repos by default since 2026-12-02.
-  # Dependabot-triggered pull_request runs only see Dependabot secrets, so
-  # GH_TOKEN_OPEN_NEW_PR must be stored there too. Never check out PR code here.
-  pull_request:
+  # Runs main's copy with repo secrets. Never check out or run PR code here.
+  # zizmor: ignore[dangerous-triggers] only calls gh on the PR, never checks out PR code
+  pull_request_target:
     types: [opened, reopened, synchronize]
 
 # gh runs with the localstack-bot token, so GITHUB_TOKEN needs no access.

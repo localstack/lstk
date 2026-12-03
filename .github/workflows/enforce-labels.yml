@@ -1,7 +1,9 @@
 name: Enforce Labels
 on:
-  # Not pull_request_target: GitHub blocks it in public repos by default since 2026-12-02.
-  pull_request:
+  # Runs the base branch's copy, so a PR can't weaken its own label gate.
+  # Never check out or run PR code here.
+  # zizmor: ignore[dangerous-triggers] reads labels only, never checks out PR code
+  pull_request_target:
     types: [labeled, unlabeled, opened, synchronize]
 
 permissions:
