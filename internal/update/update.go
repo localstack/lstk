@@ -41,7 +41,7 @@ import (
 // UpdateCheckedEvent, whose DevBuild/Available fields tell the sink which of
 // the three possible outcomes (dev build skipped / already up to date / an
 // update is available) occurred.
-func Check(ctx context.Context, sink output.Sink, githubToken string) (string, bool, error) {
+func Check(ctx context.Context, sink output.Sink, githubToken string, fetch versionFetcher) (string, bool, error) {
 	current := version.Version()
 	if current == "dev" {
 		sink.Emit(output.UpdateCheckedEvent{CurrentVersion: current, DevBuild: true})
@@ -49,7 +49,7 @@ func Check(ctx context.Context, sink output.Sink, githubToken string) (string, b
 	}
 
 	sink.Emit(output.SpinnerStart("Checking for updates"))
-	latest, err := fetchLatestVersion(ctx, githubToken)
+	latest, err := fetch(ctx, githubToken)
 	sink.Emit(output.SpinnerStop())
 	if err != nil {
 		wrapped := fmt.Errorf("failed to check for updates: %w", err)
@@ -82,7 +82,7 @@ func Update(ctx context.Context, sink output.Sink, checkOnly bool, githubToken s
 	}
 
 	current := version.Version()
-	latest, available, err := Check(ctx, sink, githubToken)
+	latest, available, err := Check(ctx, sink, githubToken, latestVersionFetcher(info))
 	if err != nil {
 		return err
 	}
@@ -161,11 +161,53 @@ func applyUpdate(ctx context.Context, sink output.Sink, latest, githubToken stri
 		err = newBinaryUpdater().update(ctx, latest, githubToken)
 		sink.Emit(output.SpinnerStop())
 	}
+	if err == nil {
+		err = verifyInstalledVersion(ctx, info.Method, latest)
+	}
 	if err != nil {
 		return "", nil, fmt.Errorf("update failed: %w", err)
 	}
 
 	return appliedMethodName(info.Method), nil, nil
+}
+
+// latestVersionFetcher picks where to look for the latest version: the channel
+// that will install it. Homebrew stays on GitHub: its tap is pushed in the same
+// release step, and verifyInstalledVersion catches a tap that lags.
+func latestVersionFetcher(info InstallInfo) versionFetcher {
+	if info.Method == InstallNPM {
+		return fetchNPMLatestVersion
+	}
+	return fetchLatestVersion
+}
+
+// verifyInstalledVersion asks the package manager what it installed: npm and
+// brew exit 0 when they find nothing newer, which would otherwise be reported
+// as a successful update to latest. The binary path needs no check: it
+// installs the exact archive it verified.
+func verifyInstalledVersion(ctx context.Context, method InstallMethod, latest string) error {
+	var (
+		manager   string
+		installed string
+		err       error
+	)
+	switch method {
+	case InstallNPM:
+		manager = "npm"
+		installed, err = npmInstalledVersion(ctx)
+	case InstallHomebrew:
+		manager = "Homebrew"
+		installed, err = brewInstalledVersion(ctx)
+	default:
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if normalizeVersion(installed) != normalizeVersion(latest) {
+		return fmt.Errorf("%s installed %s, not %s; the new version may not be published there yet, try again in a few minutes", manager, installed, normalizeVersion(latest))
+	}
+	return nil
 }
 
 // appliedMethodName maps an install method to the name reported in the

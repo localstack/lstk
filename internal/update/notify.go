@@ -66,12 +66,22 @@ func checkQuietlyWithVersion(ctx context.Context, githubToken string, currentVer
 // NotifyUpdate returns true when the user installed an update. The caller
 // should then call Rerun.
 func NotifyUpdate(ctx context.Context, sink output.Sink, opts NotifyOptions) (updated bool) {
-	return notifyUpdateWithVersion(ctx, sink, opts, version.Version(), fetchLatestVersion)
+	return notifyUpdateWithVersion(ctx, sink, opts, version.Version(), nil)
 }
 
+// A nil fetch asks the channel that installed lstk (latestVersionFetcher).
 func notifyUpdateWithVersion(ctx context.Context, sink output.Sink, opts NotifyOptions, currentVersion string, fetch versionFetcher) (updated bool) {
 	if !opts.CheckEnabled {
 		return false
+	}
+
+	// Before the check: the install decides which channel to ask for the
+	// latest version (latestVersionFetcher). Its answer also decides the
+	// note's wording: "run lstk update" is wrong advice on an install where
+	// that command refuses.
+	info := opts.installInfo()
+	if fetch == nil {
+		fetch = latestVersionFetcher(info)
 	}
 
 	current, latest, available := checkQuietlyWithVersion(ctx, opts.GitHubToken, currentVersion, fetch)
@@ -79,11 +89,6 @@ func notifyUpdateWithVersion(ctx context.Context, sink output.Sink, opts NotifyO
 		return false
 	}
 
-	// Once, and only now that an update is known to exist — which keeps
-	// detection off every `lstk start`. It runs whatever the mode, because its
-	// answer also decides the note's wording: "run lstk update" is wrong advice
-	// on an install where that command refuses.
-	info := opts.installInfo()
 	external := info.Method == InstallExternal
 
 	// Never prompt an externally-managed install: "Update now" would replace a
