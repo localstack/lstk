@@ -32,6 +32,9 @@ const (
 	// (github.com) at mock servers (undocumented, test-only).
 	UpdateGitHubAPIEndpoint      Key = "LSTK_UPDATE_GITHUB_API_ENDPOINT"
 	UpdateGitHubDownloadEndpoint Key = "LSTK_UPDATE_GITHUB_DOWNLOAD_ENDPOINT"
+	// UpdateNPMRegistryEndpoint points the updater's npm version lookup
+	// (registry.npmjs.org) at a mock server (undocumented, test-only).
+	UpdateNPMRegistryEndpoint Key = "LSTK_UPDATE_NPM_REGISTRY_ENDPOINT"
 	// BrowserCmd replaces the OS browser launcher for the login flow
 	// (undocumented, test-only): on Windows pkg/browser opens URLs via the
 	// ShellExecute Win32 call, which fake binaries on PATH cannot intercept.
