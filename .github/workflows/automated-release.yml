@@ -121,6 +121,7 @@ jobs:
     # skipped here but still validated.
     permissions:
       contents: write
+      id-token: write # release's npm trusted publishing
       security-events: write # govulncheck SARIF upload
     secrets:
       LOCALSTACK_AUTH_TOKEN: ${{ secrets.LOCALSTACK_AUTH_TOKEN }}
