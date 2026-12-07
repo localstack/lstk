@@ -535,7 +535,7 @@ func emitPostStartPointers(sink output.Sink, emulatorType config.EmulatorType, r
 		sink.Emit(output.MessageEvent{Severity: output.SeveritySecondary, Text: "• Persistence: Enabled"})
 	}
 	if webAppURL != "" {
-		sink.Emit(output.MessageEvent{Severity: output.SeveritySecondary, Text: fmt.Sprintf("• Web app: %s", strings.TrimRight(webAppURL, "/"))})
+		sink.Emit(output.MessageEvent{Severity: output.SeveritySecondary, Text: fmt.Sprintf("• Console: %s", strings.TrimRight(webAppURL, "/"))})
 	}
 }
 
