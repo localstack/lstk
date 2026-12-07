@@ -9,7 +9,7 @@ import (
 
 // emitExperimentalWarning warns the user when a snapshot operation targets an
 // emulator whose snapshot support is not yet fully tested. AWS and Snowflake
-// (DEVX-1480) are fully supported and produce no warning.
+// are fully supported and produce no warning.
 func emitExperimentalWarning(containers []config.ContainerConfig, sink output.Sink) {
 	for _, c := range containers {
 		if c.Type == config.EmulatorAWS || c.Type == config.EmulatorSnowflake {

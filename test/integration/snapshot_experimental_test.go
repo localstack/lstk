@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// save/load emit an experimental warning for Azure only; Snowflake (DEVX-1480)
-// and AWS are fully supported. These tests pin the warning and its absence.
+// save/load emit an experimental warning for Azure only; Snowflake and AWS
+// are fully supported. These tests pin the warning and its absence.
 
 const experimentalWarningFragment = "experimental and not fully tested"
 
