@@ -145,7 +145,7 @@ func TestEmitPostStartPointers_WithPersist(t *testing.T) {
 
 	got := out.String()
 	assert.Contains(t, got, "• Endpoint: 127.0.0.1:4566\n• Persistence: Enabled\n• Console: https://app.localstack.cloud\n",
-		"persistence bullet must sit between the endpoint and web app lines")
+		"persistence bullet must sit between the endpoint and console lines")
 }
 
 func TestRunPostStartSetups_EmitsPersistenceFromContainerEnv(t *testing.T) {

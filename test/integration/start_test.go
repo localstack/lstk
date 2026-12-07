@@ -464,7 +464,7 @@ func TestStartCommandDoesNothingWhenAlreadyRunning(t *testing.T) {
 	startTestContainer(t, ctx)
 
 	analyticsSrv, events := mockAnalyticsServer(t)
-	stdout, stderr, err := runLstk(t, ctx, "", env.With(env.AuthToken, "fake-token").With(env.AnalyticsEndpoint, analyticsSrv.URL), "start")
+	stdout, stderr, err := runLstk(t, ctx, "", env.With(env.AuthToken, "fake-token").With(env.AnalyticsEndpoint, analyticsSrv.URL).With(env.WebAppURL, "https://app.localstack.cloud"), "start")
 	require.NoError(t, err, "lstk start should succeed when container is already running: %s", stderr)
 	requireExitCode(t, 0, err)
 	assert.Contains(t, stdout, "already running")
