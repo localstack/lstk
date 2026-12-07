@@ -120,7 +120,7 @@ func TestEmitPostStartPointers_WithWebApp(t *testing.T) {
 
 	got := out.String()
 	assert.Contains(t, got, "• Endpoint: localhost.localstack.cloud:4566\n")
-	assert.Contains(t, got, "• Web app: https://app.localstack.cloud\n")
+	assert.Contains(t, got, "• Console: https://app.localstack.cloud\n")
 	assert.NotContains(t, got, "• Snowflake endpoint:",
 		"AWS path must not show the snowflake-prefixed endpoint")
 	assert.NotContains(t, got, "• Persistence:",
@@ -144,7 +144,7 @@ func TestEmitPostStartPointers_WithPersist(t *testing.T) {
 	emitPostStartPointers(sink, config.EmulatorAWS, "127.0.0.1:4566", "https://app.localstack.cloud/", true)
 
 	got := out.String()
-	assert.Contains(t, got, "• Endpoint: 127.0.0.1:4566\n• Persistence: Enabled\n• Web app: https://app.localstack.cloud\n",
+	assert.Contains(t, got, "• Endpoint: 127.0.0.1:4566\n• Persistence: Enabled\n• Console: https://app.localstack.cloud\n",
 		"persistence bullet must sit between the endpoint and web app lines")
 }
 
@@ -232,7 +232,7 @@ func TestEmitPostStartPointers_Snowflake_ReplacesEndpointWithSnowflakeEndpoint(t
 	assert.Contains(t, got, "• Snowflake endpoint: http://snowflake.localhost.localstack.cloud:4566\n")
 	assert.NotContains(t, got, "• Endpoint: localhost.localstack.cloud:4566",
 		"Snowflake should not show the bare endpoint — clients connect via the snowflake-prefixed host")
-	assert.Contains(t, got, "• Web app: https://app.localstack.cloud\n")
+	assert.Contains(t, got, "• Console: https://app.localstack.cloud\n")
 }
 
 func TestEmitPostStartPointers_Snowflake_OmitsPersistenceBullet(t *testing.T) {
@@ -391,7 +391,7 @@ func TestEmitPostStartPointers_Azure(t *testing.T) {
 
 	got := out.String()
 	assert.Contains(t, got, "• Endpoint: localhost.localstack.cloud:4566\n")
-	assert.Contains(t, got, "• Web app: https://app.localstack.cloud\n")
+	assert.Contains(t, got, "• Console: https://app.localstack.cloud\n")
 	assert.NotContains(t, got, "• Snowflake endpoint:",
 		"Azure must not show the snowflake-prefixed endpoint")
 }

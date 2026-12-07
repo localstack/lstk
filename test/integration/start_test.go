@@ -468,6 +468,8 @@ func TestStartCommandDoesNothingWhenAlreadyRunning(t *testing.T) {
 	require.NoError(t, err, "lstk start should succeed when container is already running: %s", stderr)
 	requireExitCode(t, 0, err)
 	assert.Contains(t, stdout, "already running")
+	assert.Contains(t, stdout, "• Console: https://app.localstack.cloud\n")
+	assert.NotContains(t, stdout, "Web app:")
 	assertCommandTelemetry(t, events, "start", 0)
 }
 

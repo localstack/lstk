@@ -12,7 +12,7 @@ import (
 func TestRenderMessage_SecondaryUsesSubduedStyle(t *testing.T) {
 	tests := []string{
 		"• Endpoint: localhost.localstack.cloud:4566",
-		"• Web app: https://app.localstack.cloud",
+		"• Console: https://app.localstack.cloud",
 		"> Tip: View emulator logs: lstk logs --follow",
 	}
 

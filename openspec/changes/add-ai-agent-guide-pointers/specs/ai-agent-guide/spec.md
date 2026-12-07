@@ -64,7 +64,7 @@ The README, which is also the npm package page, SHALL have a section on using ls
 - **THEN** it shows the prompt `Set up LocalStack using https://www.localstack.cloud/agents.md`
 
 ### Requirement: AI agents pointer in the start summary
-Every successful non-interactive emulator start that prints the start summary (`• Endpoint`, `• Web app`) SHALL also print `• AI agents: https://www.localstack.cloud/agents.md` as the last summary line. An interactive start SHALL NOT print it, so people don't see the same link on every start; it gets the rotating tip below instead. It SHALL NOT be a `> Tip:` line and SHALL NOT affect which tip is shown.
+Every successful non-interactive emulator start that prints the start summary (`• Endpoint`, `• Console`) SHALL also print `• AI agents: https://www.localstack.cloud/agents.md` as the last summary line. An interactive start SHALL NOT print it, so people don't see the same link on every start; it gets the rotating tip below instead. It SHALL NOT be a `> Tip:` line and SHALL NOT affect which tip is shown.
 
 #### Scenario: Non-interactive start against a running emulator
 - **WHEN** `lstk start --non-interactive` finds the AWS emulator already running
