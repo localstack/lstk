@@ -7,12 +7,12 @@ import (
 	"github.com/localstack/lstk/internal/output"
 )
 
-// emitExperimentalWarning warns the user when a snapshot operation targets a
-// non-AWS emulator, whose snapshot support is not yet fully tested. The AWS
-// emulator is the well-tested path and produces no warning.
+// emitExperimentalWarning warns the user when a snapshot operation targets an
+// emulator whose snapshot support is not yet fully tested. AWS and Snowflake
+// are fully supported and produce no warning.
 func emitExperimentalWarning(containers []config.ContainerConfig, sink output.Sink) {
 	for _, c := range containers {
-		if c.Type == config.EmulatorAWS {
+		if c.Type == config.EmulatorAWS || c.Type == config.EmulatorSnowflake {
 			continue
 		}
 		sink.Emit(output.MessageEvent{

@@ -10,15 +10,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// save/load work for Snowflake and Azure but emit an experimental warning.
-// These tests pin that warning (and its absence for AWS).
+// save/load emit an experimental warning for Azure only; Snowflake and AWS
+// are fully supported. These tests pin the warning and its absence.
 
 const experimentalWarningFragment = "experimental and not fully tested"
 
 // nonAWSEmulator describes a non-AWS emulator under test: its config writer, its
-// container starter/cleanup, and the emulator name expected in the warning.
+// container starter/cleanup, and whether snapshots of it carry the warning.
 type nonAWSEmulator struct {
-	name           string // ShortName as it appears in the warning, e.g. "Snowflake"
+	name           string // ShortName as it appears in the warning, e.g. "Azure"
+	warns          bool
 	writeConfig    func(t *testing.T, hostPort string) string
 	startContainer func(t *testing.T, ctx context.Context)
 	cleanup        func()
@@ -28,12 +29,14 @@ func nonAWSEmulators() []nonAWSEmulator {
 	return []nonAWSEmulator{
 		{
 			name:           "Snowflake",
+			warns:          false,
 			writeConfig:    writeSnowflakeConfig,
 			startContainer: startTestSnowflakeContainer,
 			cleanup:        cleanupSnowflake,
 		},
 		{
 			name:           "Azure",
+			warns:          true,
 			writeConfig:    writeAzureConfig,
 			startContainer: startTestAzureContainer,
 			cleanup:        cleanupAzure,
@@ -89,7 +92,7 @@ func snapshotOps() []snapshotOp {
 	}
 }
 
-func TestSnapshotNonAWSShowsExperimentalWarning(t *testing.T) {
+func TestSnapshotNonAWSExperimentalWarning(t *testing.T) {
 	requireDocker(t)
 
 	for _, op := range snapshotOps() {
@@ -114,8 +117,12 @@ func TestSnapshotNonAWSShowsExperimentalWarning(t *testing.T) {
 				stdout, stderr, err := runLstk(t, ctx, dir, environ, args...)
 				require.NoError(t, err, "lstk snapshot %s failed: %s", op.name, stderr)
 				assert.Contains(t, stdout, op.successText)
-				assert.Contains(t, stdout, experimentalWarningFragment)
-				assert.Contains(t, stdout, em.name)
+				if em.warns {
+					assert.Contains(t, stdout, experimentalWarningFragment)
+					assert.Contains(t, stdout, em.name)
+				} else {
+					assert.NotContains(t, stdout, experimentalWarningFragment)
+				}
 			})
 		}
 	}
