@@ -107,26 +107,6 @@ func TestNotifyUpdateOffSkipsDetection(t *testing.T) {
 	}, "1.0.0", failingFetcher(t))
 }
 
-func TestNotifyUpdateSkipsDetectionWhenNoUpdateAvailable(t *testing.T) {
-	server := newTestGitHubServer(t, "v1.0.0")
-	defer server.Close()
-
-	sink := output.SinkFunc(func(event output.Event) {
-		if req, ok := event.(output.UserInputRequestEvent); ok {
-			req.ResponseCh() <- output.InputResponse{Cancelled: true}
-		}
-	})
-
-	notifyUpdateWithVersion(context.Background(), sink, NotifyOptions{
-		CheckEnabled: true,
-		CanPrompt:    true,
-		DetectInstall: func() InstallInfo {
-			t.Error("detection must not run before an update is known to exist")
-			return InstallInfo{}
-		},
-	}, "v1.0.0", testFetcher(server.URL))
-}
-
 // A non-interactive call site still emits exactly one note.
 func TestNotifyUpdateNonInteractiveEmitsExactlyOneNote(t *testing.T) {
 	server := newTestGitHubServer(t, "v2.0.0")

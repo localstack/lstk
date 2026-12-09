@@ -10,6 +10,7 @@ import (
 
 	"github.com/localstack/lstk/internal/output"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func newTestGitHubServer(t *testing.T, tagName string) *httptest.Server {
@@ -90,8 +91,16 @@ func TestNotifyUpdateNoUpdateAvailable(t *testing.T) {
 	var events []output.Event
 	sink := output.SinkFunc(func(event output.Event) { events = append(events, event) })
 
+	fetched := false
+	fetch := testFetcher(server.URL)
 	exit := notifyUpdateWithVersion(context.Background(), sink, NotifyOptions{
-		DetectInstall: func() InstallInfo { return InstallInfo{Method: InstallBinary} }, CanPrompt: true}, "v1.0.0", testFetcher(server.URL))
+		CheckEnabled:  true,
+		DetectInstall: func() InstallInfo { return InstallInfo{Method: InstallBinary} }, CanPrompt: true}, "v1.0.0",
+		func(ctx context.Context, token string) (string, error) {
+			fetched = true
+			return fetch(ctx, token)
+		})
+	require.True(t, fetched, "the version check must run, or this test proves nothing")
 	assert.False(t, exit)
 	assert.Empty(t, events)
 }
