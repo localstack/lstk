@@ -229,6 +229,7 @@ The release job (`.github/workflows/ci.yml`) builds the npm packages with `gorel
 - State each reason once, in the fewest words that carry it. Don't restate the code, the declaration's own name, or what the adjacent test already asserts, and don't narrate why the obvious path is safe. Where the design took some working out, record the constraint that came out of it rather than the path that led there — the constraint is what a future reader needs in order not to break it.
 - If a declaration seems to need several unrelated paragraphs, that's a signal to split the code — not to grow the comment.
 - Do not remove comments added by someone else than yourself.
+- Don't put ticket IDs (e.g. `DEVX-123`, `PRO-324`) or issue/Linear links in code comments, doc comments or TODOs. A comment explains the "why" on its own; provenance belongs in the commit message and the PR. Leave existing ones in place.
 - Errors returned by functions should always be checked unless in test files.
 - Terminology: in user-facing CLI/help/docs, prefer `emulator` over `container`/`runtime`; use `container`/`runtime` only for internal implementation details.
 - Docker image naming convention (use these names consistently for variables/params/fields):
@@ -398,4 +399,4 @@ When making significant changes to the codebase (new commands, architectural cha
 - **User-facing config reference** → `internal/config/default_config.toml`, which ships as the user's own commented config.
 - **User-facing command reference** → the command's Cobra `Short`/`Long` in `cmd/`, which is also what `lstk docs` renders.
 - **Design rationale and non-goals for in-flight work** → `openspec/changes/<id>/design.md`.
-- **Why a change was made** → the commit message and the Linear ticket. Ticket IDs in code comments (the existing DEVX-658 / DEVX-984 / PRO-324 pattern) carry provenance to the reader who needs it.
+- **Why a change was made** → the commit message and the Linear ticket, never a ticket ID in a code comment (see Code Style).
