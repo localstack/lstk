@@ -220,7 +220,7 @@ REF parsing helpers live in `internal/snapshot/destination.go`; S3 credential pr
 
 `@localstack/lstk` is published as a thin Node wrapper package whose `bin` is `npm/launcher.js`. The wrapper resolves the prebuilt Go binary from the platform-specific optional dependency npm installed for the host, execs it, and **forwards `SIGINT`/`SIGTERM`/`SIGHUP`** so a programmatic `kill` of the Node process tears down the Go child instead of orphaning it (the auto-generated wrapper from `goreleaser-npm-publisher` installed no signal handlers). The launcher also propagates the child's exit code / terminating signal. Tests in `npm/launcher.test.js` run via `node --test` in the `test-launcher` CI job.
 
-The release job (`.github/workflows/ci.yml`) builds the npm packages with `goreleaser-npm-publisher build`, overwrites the generated `dist/npm/lstk/index.js` with `npm/launcher.js`, then `npm publish`es each package — replacing the previous single `evg4b/goreleaser-npm-publisher-action` step.
+The release job (`.github/workflows/ci.yml`) builds the npm packages with `goreleaser-npm-publisher build`, overwrites the generated `dist/npm/lstk/index.js` with `npm/launcher.js`, then `npm publish`es each package — replacing the previous single `evg4b/goreleaser-npm-publisher-action` step. Publishing authenticates with npm trusted publishing (OIDC), not a token: every package (the wrapper and each `@localstack/lstk_<goos>_<goarch>` platform package) has its own trusted-publisher entry on npmjs.com for `localstack/lstk`, workflow `ci.yml`, environment `release`. Trusted publishing cannot create a package, so a new platform package (a new GOOS/GOARCH) needs a first manual publish and its own entry before CI can publish it.
 
 # Code Style
 

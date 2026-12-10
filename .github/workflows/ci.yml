@@ -388,6 +388,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write
+      id-token: write # npm trusted publishing (OIDC)
     environment:
       name: release
       deployment: false
@@ -465,7 +466,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "20"
+          node-version: "24" # npm >= 11.5.1 is needed for trusted publishing
           registry-url: "https://registry.npmjs.org"
           package-manager-cache: false
 
@@ -502,13 +503,13 @@ jobs:
       - name: Add bundled extensions to the npm platform packages
         run: scripts/bundled-extensions/add-bundled-to-npm.sh dist/npm bundled
 
-      - name: Publish to NPM # zizmor: ignore[use-trusted-publishing] needs npm-side setup first
+      # Authenticates via OIDC: each package has a trusted publisher for
+      # localstack/lstk, ci.yml, environment `release` on npmjs.com.
+      - name: Publish to NPM
         run: |
           for dir in dist/npm/lstk-*/ dist/npm/lstk/; do
             npm publish "$dir" --access public
           done
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_AUTH_TOKEN }}
 
       # Permanent record of which bundle this release shipped. Job logs expire;
       # the release notes do not, and they are what someone investigating a
