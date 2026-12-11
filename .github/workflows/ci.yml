@@ -499,7 +499,8 @@ jobs:
       # and their licence documents must live, not the wrapper. The script also
       # registers them in each package's `files` allowlist (npm packs only what
       # is listed there, so a bare copy would be dropped) and sets the package's
-      # `license` to the compound expression.
+      # `license` to the compound expression. It also sets `repository` on every
+      # package, which npm needs to verify the provenance.
       - name: Add bundled extensions to the npm platform packages
         run: scripts/bundled-extensions/add-bundled-to-npm.sh dist/npm bundled
 
