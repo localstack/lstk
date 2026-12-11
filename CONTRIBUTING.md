@@ -125,6 +125,17 @@ These steps are for authorized repository collaborators:
 3. Review your own PR first — run `/review-pr <number>`
 4. Open a PR against `main`
 
+## Releasing
+
+Fully automated. Full details: [docs/RELEASING.md](docs/RELEASING.md).
+
+- **Version bump:** every PR carries exactly one `semver:` label (`patch`, `minor`, `major`). The highest label since the last tag sets the bump.
+- **Schedule:** every Thursday at 10:00 UTC, [`automated-release.yml`](.github/workflows/automated-release.yml) tags the next version if `main` changed since the last `v*.*.*` tag. No changes, no release.
+- **Publish:** the tag triggers the `release` job of [`ci.yml`](.github/workflows/ci.yml). GoReleaser publishes the GitHub release, the Homebrew cask and the npm packages.
+- **Release now:** run [`Create Release Tag`](.github/workflows/create-release-tag.yml) from GitHub Actions and pick `patch` or `minor`.
+- **Failures:** every failed attempt alerts #sig-lstk. See [When a release fails](docs/RELEASING.md#when-a-release-fails).
+- **Downstream:** the LocalStack Toolkit for VS Code bundles lstk. It picks up a new release within a day, but ships it only with its own next release.
+
 ## Questions?
 
 Check `README.md` for usage docs and `CLAUDE.md` for architecture.
