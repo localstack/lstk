@@ -12,6 +12,10 @@
 # cannot be labelled plain Apache-2.0 the way the publisher labels every
 # package; the wrapper, which ships no bundle, keeps the publisher's label.
 #
+# It also sets "repository" on every package, the wrapper included: npm rejects
+# a provenance-signed publish unless repository.url matches the GitHub repo
+# that built it, and the publisher writes none.
+#
 # goreleaser-npm-publisher has no per-platform extra-files option, so this runs
 # on its dist/npm output before `npm publish`. Two details it has to get right:
 #
@@ -86,6 +90,16 @@ set_license() {
   ' "$1" "$2"
 }
 
+set_repository() {
+  node -e '
+    const fs = require("fs");
+    const file = process.argv[1];
+    const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
+    pkg.repository = { type: "git", url: "git+https://github.com/localstack/lstk.git" };
+    fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + "\n");
+  ' "$1"
+}
+
 # Reads the "name" field of a package.json.
 package_name() {
   node -e '
@@ -99,9 +113,10 @@ count=0
 for dir in "${NPM_DIR}"/*/; do
   [ -f "${dir}package.json" ] || continue
   pkg="$(basename "${dir}")"
+  set_repository "${dir}package.json"
   name="$(package_name "${dir}package.json")"
   # Platform packages are @localstack/lstk_<goos>_<goarch>; the wrapper is a
-  # bare @localstack/lstk and carries no binary, so it is skipped here.
+  # bare @localstack/lstk and carries no binary, so it is skipped from here on.
   case "${name}" in
     */lstk_*) goplatform="${name##*/lstk_}" ;;
     *) continue ;;

@@ -150,14 +150,24 @@ assert_output_contains "bundled-extensions.THIRD_PARTY_NOTICES.txt"
 assert_output_contains "bundled-extensions.LICENSE.txt"
 assert_output_contains " lstk"
 
-begin_test "leaves the wrapper package untouched"
+begin_test "sets the repository on every package, the wrapper included"
 setup_workspace
-before="$(cat "${NPM}/lstk/package.json")"
+run_script "${ADD}" "${NPM}" "${BUNDLED}"
+assert_ok
+for d in lstk lstk-darwin-arm-64-v-8-0 lstk-windows-amd-64-v-1; do
+  LAST_OUTPUT="$(node -e 'const p=JSON.parse(require("fs").readFileSync(process.argv[1]));console.log(JSON.stringify(p.repository))' "${NPM}/${d}/package.json")"
+  assert_output_contains '{"type":"git","url":"git+https://github.com/localstack/lstk.git"}'
+done
+
+begin_test "leaves the wrapper package's other fields untouched"
+setup_workspace
+before="$(node -e 'const p=JSON.parse(require("fs").readFileSync(process.argv[1]));delete p.repository;console.log(JSON.stringify(p))' "${NPM}/lstk/package.json")"
 run_script "${ADD}" "${NPM}" "${BUNDLED}"
 assert_ok
 assert_file_absent "${NPM}/lstk/bundled-extensions"
 assert_file_absent "${NPM}/lstk/lstk-extensions.toml"
-[ "$(cat "${NPM}/lstk/package.json")" = "${before}" ] || fail "wrapper package.json was modified"
+after="$(node -e 'const p=JSON.parse(require("fs").readFileSync(process.argv[1]));delete p.repository;console.log(JSON.stringify(p))' "${NPM}/lstk/package.json")"
+[ "${after}" = "${before}" ] || fail "wrapper package.json was modified beyond repository"
 assert_file_contains "${NPM}/lstk/index.js" "launcher"
 
 begin_test "fails naming the package when its platform has no staged bundle"

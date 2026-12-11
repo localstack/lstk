@@ -494,21 +494,13 @@ jobs:
       - name: Install signal-forwarding launcher
         run: cp npm/launcher.js dist/npm/lstk/index.js
 
-      # npm rejects a provenance-signed publish unless repository.url matches
-      # the GitHub repo that built it; goreleaser-npm-publisher writes none.
-      - name: Set repository in npm package manifests
-        run: |
-          for f in dist/npm/*/package.json; do
-            jq '.repository = {type: "git", url: "git+https://github.com/localstack/lstk.git"}' "$f" > "$f.tmp"
-            mv "$f.tmp" "$f"
-          done
-
       # The launcher execs the Go binary from the platform package, so that is
       # where lstk's bundled dir resolves to and where the bundled extensions
       # and their licence documents must live, not the wrapper. The script also
       # registers them in each package's `files` allowlist (npm packs only what
       # is listed there, so a bare copy would be dropped) and sets the package's
-      # `license` to the compound expression.
+      # `license` to the compound expression. It also sets `repository` on every
+      # package, which npm needs to verify the provenance.
       - name: Add bundled extensions to the npm platform packages
         run: scripts/bundled-extensions/add-bundled-to-npm.sh dist/npm bundled
 
