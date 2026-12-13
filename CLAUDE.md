@@ -21,6 +21,7 @@ make test-integration   # Run integration tests (rebuilds bin/lstk via `build`, 
 make lint               # Run golangci-lint (version pinned via .tool-versions)
 make lint-actions       # Run zizmor on GitHub workflows (via the pre-commit hook)
 make govulncheck        # Run govulncheck (reachability-based vuln scan)
+make check-tidy         # Fail if go.mod/go.sum is untidy in either module (runs in CI's lint job)
 make mock-generate      # Regenerate mocks (mockgen via go:generate)
 make telemetry-sink     # Print telemetry events sent to LSTK_ANALYTICS_ENDPOINT=http://127.0.0.1:8089 (clear LOCALSTACK_DISABLE_EVENTS first)
 make clean              # Remove build artifacts

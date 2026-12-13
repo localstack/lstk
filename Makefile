@@ -5,7 +5,7 @@ endif
 BUILD_DIR=bin
 export CGO_ENABLED=0
 
-.PHONY: build clean test test-integration test-scripts check-cask lint-cask lint lint-actions govulncheck mock-generate notices check-notices otel telemetry-sink
+.PHONY: build clean test test-integration test-scripts check-cask lint-cask lint lint-actions govulncheck mock-generate notices check-notices check-tidy otel telemetry-sink
 
 # Always invoke `go build` and let Go's build cache handle incrementality; a
 # file target on bin/lstk would be skipped when the binary exists, even with
@@ -39,6 +39,12 @@ notices:
 
 check-notices:
 	@./scripts/third-party-notices/generate.sh --check
+
+# Fails when either module's go.mod/go.sum is stale. test/integration replaces
+# the root module, so a root-only dependency bump can leave it untidy.
+check-tidy:
+	go mod tidy -diff
+	cd test/integration && go mod tidy -diff
 
 lint-cask:
 	@./scripts/lint-cask.sh
