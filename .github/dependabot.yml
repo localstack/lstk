@@ -19,6 +19,10 @@ updates:
     labels:
       - "semver: patch"
       - "docs: skip"
+    # teatest is untagged (exp/ in charmbracelet/x); Dependabot mistakes the
+    # repo's root v0.1.0 tag for a release and fails every run. Bump it by hand.
+    ignore:
+      - dependency-name: "github.com/charmbracelet/x/exp/teatest"
     groups:
       go-dependencies:
         patterns:
