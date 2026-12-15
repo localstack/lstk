@@ -183,6 +183,9 @@ func Setup(ctx context.Context, sink output.Sink, endpointURL, azureConfigDir st
 	if err := IsHealthy(ctx, endpointURL); err != nil {
 		return fmt.Errorf("LocalStack Azure emulator not reachable at %s — run 'lstk' to start it before running 'lstk setup azure': %w", endpointURL, err)
 	}
+	if err := checkMetadataEndpoint(ctx, sink, endpointURL); err != nil {
+		return err
+	}
 
 	if err := os.MkdirAll(azureConfigDir, 0700); err != nil {
 		return fmt.Errorf("could not create %s: %w", azureConfigDir, err)
