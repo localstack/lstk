@@ -539,13 +539,13 @@ func TestValidateLicense_FailsOnServerRejection(t *testing.T) {
 }
 
 func TestValidateLicense_SkipsPreflightOnUnsupportedTag(t *testing.T) {
-	// The server rejecting the tag *format* (e.g. a "dev" nightly or a custom
+	// The server rejecting the tag *format* (e.g. a custom
 	// enterprise tag) is not a verdict on the license itself — the pre-flight must
 	// be skipped so the container validates the license at startup,
 	// mirroring the unreachable-server fallback.
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
-		_, _ = w.Write([]byte(`{"error": true, "message": "licensing.license.format:illegal version string dev"}`))
+		_, _ = w.Write([]byte(`{"error": true, "message": "licensing.license.format:illegal version string custom"}`))
 	}))
 	defer srv.Close()
 
@@ -557,8 +557,8 @@ func TestValidateLicense_SkipsPreflightOnUnsupportedTag(t *testing.T) {
 	c := runtime.ContainerConfig{
 		EmulatorType: config.EmulatorAWS,
 		ProductName:  "localstack-pro",
-		Tag:          "dev",
-		Image:        "localstack/localstack-pro:dev",
+		Tag:          "custom",
+		Image:        "localstack/localstack-pro:custom",
 	}
 
 	var out bytes.Buffer
@@ -567,7 +567,7 @@ func TestValidateLicense_SkipsPreflightOnUnsupportedTag(t *testing.T) {
 	_, err := validateLicense(context.Background(), sink, opts, c, "tok", filepath.Join(t.TempDir(), "license.json"))
 
 	require.NoError(t, err, "a tag the license server cannot parse must not block the start")
-	assert.Contains(t, out.String(), `does not support tag "dev"`)
+	assert.Contains(t, out.String(), `does not support tag "custom"`)
 	assert.Contains(t, out.String(), "try a tag like",
 		"the warning should keep the tag suggestion so a typo'd tag stays diagnosable")
 }
@@ -665,6 +665,48 @@ func TestTryPrePullLicenseValidation_ChecksWhenImageMissing(t *testing.T) {
 	_, _, err := tryPrePullLicenseValidation(context.Background(), mockRT, output.NewPlainSink(io.Discard), opts, []runtime.ContainerConfig{c}, "tok", filepath.Join(t.TempDir(), "license.json"), false)
 
 	require.Error(t, err, "a missing local image must still fail fast on a server rejection")
+}
+
+func TestTryPrePullLicenseValidation_DefersDevTag(t *testing.T) {
+	// "dev" names no version, so it must never reach the license API: the version
+	// is read from the pulled image instead, as for "latest" (DEVX-1504).
+	c := runtime.ContainerConfig{
+		Image:        "localstack/localstack-pro:dev",
+		EmulatorType: config.EmulatorAWS,
+		ProductName:  "localstack-pro",
+		Tag:          "dev",
+	}
+	mockRT := runtime.NewMockRuntime(gomock.NewController(t))
+	mockRT.EXPECT().ImageExists(gomock.Any(), c.Image).Return(false, nil).AnyTimes()
+	mockRT.EXPECT().GetImageVersion(gomock.Any(), c.Image).Return("2027.1.0.dev76", nil).AnyTimes()
+
+	var versions []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req api.LicenseRequest
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		versions = append(versions, req.Product.Version)
+		_, _ = w.Write([]byte(`{"license_type":"ultimate"}`))
+	}))
+	defer srv.Close()
+
+	opts := StartOptions{
+		PlatformClient: api.NewPlatformClient(srv.URL, log.Nop()),
+		Logger:         log.Nop(),
+		Telemetry:      telemetry.New("", true),
+	}
+	sink := output.NewPlainSink(io.Discard)
+	licenseFile := filepath.Join(t.TempDir(), "license.json")
+
+	postPull, _, err := tryPrePullLicenseValidation(context.Background(), mockRT, sink, opts, []runtime.ContainerConfig{c}, "tok", licenseFile, false)
+	require.NoError(t, err)
+	resolved, _, err := validateLicensesFromImages(context.Background(), mockRT, sink, opts, postPull, "tok", licenseFile)
+	require.NoError(t, err)
+	assert.Equal(t, "2027.1.0.dev76", resolved)
+
+	_, ok := ResolveEmulatorLabel(context.Background(), opts.PlatformClient, []config.ContainerConfig{{Type: config.EmulatorAWS, Tag: "dev"}}, "tok", resolved, log.Nop())
+	assert.True(t, ok)
+	assert.Equal(t, []string{"2027.1.0.dev76", "2027.1.0.dev76"}, versions,
+		"both the license check and the header label must send the image's version, not the tag")
 }
 
 func TestStartContainers_SnowflakeLicenseError(t *testing.T) {

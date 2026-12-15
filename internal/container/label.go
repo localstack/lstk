@@ -33,7 +33,7 @@ const BundledLicenseLabel = "LocalStack"
 // to build a label like "LocalStack Ultimate". Falls back to
 // NoLicenseLabel when the plan cannot be determined. The returned bool
 // is true only when a real plan was resolved (i.e. the result is worth caching).
-// resolvedVersion is the version from post-pull image inspection for "latest" containers.
+// resolvedVersion is the version from post-pull image inspection for "latest" and "dev" containers.
 func ResolveEmulatorLabel(ctx context.Context, client api.PlatformAPI, containers []config.ContainerConfig, token, resolvedVersion string, logger log.Logger) (string, bool) {
 	if len(containers) == 0 || token == "" {
 		return NoLicenseLabel, false
@@ -57,7 +57,7 @@ func ResolveEmulatorLabel(ctx context.Context, client api.PlatformAPI, container
 	}
 
 	tag := c.Tag
-	if tag == "" || tag == "latest" {
+	if versionFromImage(tag) {
 		if resolvedVersion == "" {
 			return NoLicenseLabel, false
 		}

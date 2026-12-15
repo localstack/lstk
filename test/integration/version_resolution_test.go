@@ -86,8 +86,8 @@ func TestCommandFailsNicelyWhenLicenseCheckFails(t *testing.T) {
 		"stderr: %s", stderr)
 }
 
-// Verifies that a tag the license server cannot parse as a version (e.g. "dev"
-// nightlies or custom enterprise tags) does not block the start: the pre-flight is
+// Verifies that a tag the license server cannot parse as a version (e.g. a
+// custom enterprise tag) does not block the start: the pre-flight is
 // skipped with a warning and license validation is left to the emulator itself
 // (DEVX-912).
 func TestUnsupportedTagSkipsPreflightValidation(t *testing.T) {
@@ -95,17 +95,17 @@ func TestUnsupportedTagSkipsPreflightValidation(t *testing.T) {
 	t.Parallel()
 
 	mockServer, capturedVersion := createLicenseMockServer(t, http.StatusBadRequest,
-		`{"error": true, "message": "licensing.license.format:illegal version string dev"}`)
+		`{"error": true, "message": "licensing.license.format:illegal version string custom"}`)
 
 	// The image override points at an unreachable local registry so the run stops
-	// at the pull right after the license gate (the real dev image would be a
+	// at the pull right after the license gate (a real image would be a
 	// multi-GB download). The pull failure is this test's expected exit path — the
 	// behavior under test is that the run gets *past* license validation.
 	configFile := filepath.Join(t.TempDir(), "config.toml")
 	require.NoError(t, os.WriteFile(configFile, []byte(`
 [[containers]]
 type  = "aws"
-tag   = "dev"
+tag   = "custom"
 port  = "4599"
 image = "127.0.0.1:1/localstack-pro"
 `), 0644))
@@ -117,14 +117,45 @@ image = "127.0.0.1:1/localstack-pro"
 	stdout, stderr, err := runLstk(t, ctx, "", environ, "--config", configFile, "start")
 
 	out := stdout + "\n" + stderr
-	assert.Equal(t, "dev", *capturedVersion, "the configured tag should be sent to the license API")
+	assert.Equal(t, "custom", *capturedVersion, "the configured tag should be sent to the license API")
 	assert.NotContains(t, out, "license validation failed",
 		"an unparseable tag must not be treated as a license rejection")
-	assert.Contains(t, out, `does not support tag "dev"`,
+	assert.Contains(t, out, `does not support tag "custom"`,
 		"the skipped pre-flight should be surfaced as a warning")
 	require.Error(t, err, "the start should proceed to the pull and fail on the unreachable registry")
 	requireExitCode(t, 1, err)
 	assert.Contains(t, out, "Failed to pull")
+}
+
+// Verifies that "dev" is not sent to the license API before the pull, where it would
+// trigger a misleading unsupported-tag warning (DEVX-1504).
+func TestDevTagNotValidatedPrePull(t *testing.T) {
+	requireDocker(t)
+	t.Parallel()
+
+	mockServer, capturedVersion := createLicenseMockServer(t, http.StatusBadRequest,
+		`{"error": true, "message": "licensing.license.format:illegal version string dev"}`)
+
+	// The unreachable registry ends the run at the pull.
+	configFile := filepath.Join(t.TempDir(), "config.toml")
+	require.NoError(t, os.WriteFile(configFile, []byte(`
+[[containers]]
+type  = "aws"
+tag   = "dev"
+port  = "4598"
+image = "127.0.0.1:1/localstack-pro"
+`), 0644))
+
+	environ := env.Environ(testEnvWithHome(t.TempDir(), "")).
+		With(env.APIEndpoint, mockServer.URL).
+		With(env.AuthToken, "test-token-for-dev-tag")
+	stdout, stderr, err := runLstk(t, testContext(t), "", environ, "--config", configFile, "start")
+
+	out := stdout + "\n" + stderr
+	requireExitCode(t, 1, err)
+	assert.Contains(t, out, "Failed to pull")
+	assert.NotContains(t, out, "does not support tag")
+	assert.Empty(t, *capturedVersion, "the license API must not be asked about the raw tag")
 }
 
 // Verifies that pinned tags are validated before pulling (fail-fast path).

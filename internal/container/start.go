@@ -398,7 +398,7 @@ func startOnce(ctx context.Context, rt runtime.Runtime, sink output.Sink, opts S
 	// Validate licenses before pulling. Pinned tags are validated immediately —
 	// unless the image is already present locally, in which case the pre-flight
 	// check is skipped (see pullImages for when the pull is skipped too). "latest"
-	// tags defer to post-pull validation.
+	// and "dev" tags defer to post-pull validation.
 	postPullContainers, prePullRefreshed, err := tryPrePullLicenseValidation(ctx, rt, sink, opts, containers, token, licenseFilePath, forceLicenseValidation)
 	if err != nil {
 		return StartResult{}, err
@@ -409,7 +409,7 @@ func startOnce(ctx context.Context, rt runtime.Runtime, sink output.Sink, opts S
 		return StartResult{}, err
 	}
 
-	// Validate "latest" containers by inspecting the pulled image for its version.
+	// Validate "latest" and "dev" containers by inspecting the pulled image for its version.
 	resolvedVersion, postPullRefreshed, err := validateLicensesFromImages(ctx, rt, sink, opts, postPullContainers, token, licenseFilePath)
 	if err != nil {
 		return StartResult{}, err
@@ -654,10 +654,16 @@ func pullImage(ctx context.Context, rt runtime.Runtime, sink output.Sink, tel *t
 	return false, nil
 }
 
+// versionFromImage reports whether tag names no version, so the one the license API
+// needs must be read from the pulled image.
+func versionFromImage(tag string) bool {
+	return tag == "" || tag == "latest" || tag == "dev"
+}
+
 // Validates licenses before pulling for containers with pinned tags, except those
 // whose image is already present locally (unless force is set, e.g. when
 // retrying after a startup license failure).
-// "latest" and empty tags are deferred to post-pull validation via image inspection.
+// "latest", "dev", and empty tags are deferred to post-pull validation via image inspection.
 // The bool reports whether any validation refreshed the cached license file.
 func tryPrePullLicenseValidation(ctx context.Context, rt runtime.Runtime, sink output.Sink, opts StartOptions, containers []runtime.ContainerConfig, token, licenseFilePath string, force bool) ([]runtime.ContainerConfig, bool, error) {
 	var needsPostPull []runtime.ContainerConfig
@@ -667,7 +673,7 @@ func tryPrePullLicenseValidation(ctx context.Context, rt runtime.Runtime, sink o
 			continue
 		}
 
-		if c.Tag != "" && c.Tag != "latest" {
+		if !versionFromImage(c.Tag) {
 			// Nothing to validate: the license is bundled in the image.
 			if c.BundledLicense {
 				continue
@@ -1434,7 +1440,7 @@ func validateLicense(ctx context.Context, sink output.Sink, opts StartOptions, c
 			return false, nil
 		}
 		if licErr.IsUnsupportedTag {
-			// The server rejecting the tag *format* (e.g. a "dev" nightly or a custom
+			// The server rejecting the tag *format* (e.g. a custom
 			// enterprise tag) is not a verdict on the license itself. Degrade like the
 			// transport failure above: skip the pre-flight and let the container
 			// validate the license at startup. The suggestion keeps a
