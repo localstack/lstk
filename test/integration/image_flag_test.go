@@ -199,7 +199,7 @@ func TestUnifiedImageStartedAsAzureIsNotMistakenForAWS(t *testing.T) {
 	})
 }
 
-func TestAWSCommandsUseUnifiedImageStartedAsAzure(t *testing.T) {
+func TestAWSCommandsUseContainerStartedAsAzure(t *testing.T) {
 	requireDocker(t)
 	cleanup()
 	cleanupAzure()
@@ -207,7 +207,7 @@ func TestAWSCommandsUseUnifiedImageStartedAsAzure(t *testing.T) {
 
 	ctx := testContext(t)
 	const fakeImage = "localstack/localstack-azure:test-fake" // what a plain --type azure runs
-	commitTestImage(t, ctx, fakeImage, "lstk-unified-src", "ENV RUNTIME_COMPONENTS=fusion")
+	commitTestImage(t, ctx, fakeImage, "lstk-azure-src")
 	startExternalContainer(t, ctx, fakeImage, "localstack-azure", "4571")
 
 	configFile := writeTestConfig(t, "[[containers]]\ntype = \"azure\"\nport = \"4571\"\n")
@@ -239,75 +239,42 @@ func TestAWSCommandsUseUnifiedImageStartedAsAzure(t *testing.T) {
 	})
 }
 
-func TestAzureCommandsUseUnifiedImageStartedAsAWS(t *testing.T) {
+func TestAzureCommandsUseContainerStartedAsAWS(t *testing.T) {
 	requireDocker(t)
+	cleanup()
+	cleanupAzure()
+	t.Cleanup(cleanup)
 
-	for _, tt := range []struct {
-		name          string
-		imageChanges  []string
-		azErr         string // empty when az runs
-		interceptErr  string
-		setupAzureErr string
-	}{
-		{
-			name:         "both emulators",
-			imageChanges: []string{"ENV RUNTIME_COMPONENTS=fusion"},
-			// The test container serves nothing, so reaching its port is the proof.
-			interceptErr:  ":4571",
-			setupAzureErr: ":4571",
-		},
-		{
-			name:          "AWS-only image",
-			azErr:         "LocalStack Azure Emulator is not running",
-			interceptErr:  "LocalStack Azure Emulator is not running",
-			setupAzureErr: "no azure emulator configured",
-		},
+	ctx := testContext(t)
+	const fakeImage = "localstack/localstack-pro:test-fake"
+	commitTestImage(t, ctx, fakeImage, "lstk-unified-src")
+	startExternalContainer(t, ctx, fakeImage, "localstack-aws", "4571")
+
+	workDir := t.TempDir()
+	writeAzureSetupMarker(t, workDir)
+	require.NoError(t, os.WriteFile(filepath.Join(workDir, ".lstk", "config.toml"), []byte("[[containers]]\ntype = \"aws\"\nport = \"4571\"\n"), 0o644))
+	e, _ := typeTestEnvWithDocker(t)
+	e = e.With("PATH", writeFakeAz(t, 0))
+	run := func(args ...string) (string, error) {
+		stdout, stderr, err := runLstk(t, ctx, workDir, e, append([]string{"--non-interactive"}, args...)...)
+		return stdout + stderr, err
+	}
+
+	out, err := run("az", "group", "list")
+	require.NoError(t, err, out)
+	assert.Contains(t, out, "AZ_ARGS:group list")
+
+	// The test container serves nothing, so reaching its port is the proof. The container's
+	// port also wins over a configured Azure entry that is not running.
+	azureConfig := writeTestConfig(t, "[[containers]]\ntype = \"azure\"\nport = \"4566\"\n")
+	for _, args := range [][]string{
+		{"az", "start-interception"},
+		{"setup", "azure"},
+		{"--config", azureConfig, "setup", "azure"},
 	} {
-		t.Run(tt.name, func(t *testing.T) {
-			cleanup()
-			cleanupAzure()
-			t.Cleanup(cleanup)
-
-			ctx := testContext(t)
-			const fakeImage = "localstack/localstack-pro:test-fake"
-			commitTestImage(t, ctx, fakeImage, "lstk-unified-src", tt.imageChanges...)
-			startExternalContainer(t, ctx, fakeImage, "localstack-aws", "4571")
-
-			workDir := t.TempDir()
-			writeAzureSetupMarker(t, workDir)
-			require.NoError(t, os.WriteFile(filepath.Join(workDir, ".lstk", "config.toml"), []byte("[[containers]]\ntype = \"aws\"\nport = \"4571\"\n"), 0o644))
-			e, _ := typeTestEnvWithDocker(t)
-			e = e.With("PATH", writeFakeAz(t, 0))
-			run := func(args ...string) (string, error) {
-				stdout, stderr, err := runLstk(t, ctx, workDir, e, append([]string{"--non-interactive"}, args...)...)
-				return stdout + stderr, err
-			}
-
-			out, err := run("az", "group", "list")
-			if tt.azErr == "" {
-				require.NoError(t, err, out)
-				assert.Contains(t, out, "AZ_ARGS:group list")
-			} else {
-				require.Error(t, err)
-				assert.Contains(t, out, tt.azErr)
-			}
-
-			out, err = run("az", "start-interception")
-			require.Error(t, err)
-			assert.Contains(t, out, tt.interceptErr)
-
-			out, err = run("setup", "azure")
-			require.Error(t, err)
-			assert.Contains(t, out, tt.setupAzureErr)
-
-			if tt.azErr == "" {
-				// The container's port wins over a configured Azure entry that is not running.
-				azureConfig := writeTestConfig(t, "[[containers]]\ntype = \"azure\"\nport = \"4566\"\n")
-				out, err = run("--config", azureConfig, "setup", "azure")
-				require.Error(t, err)
-				assert.Contains(t, out, tt.setupAzureErr)
-			}
-		})
+		out, err := run(args...)
+		require.Error(t, err, args)
+		assert.Contains(t, out, ":4571", args)
 	}
 }
 

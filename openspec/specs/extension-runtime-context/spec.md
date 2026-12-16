@@ -45,7 +45,7 @@ lstk SHALL strip any inherited `LSTK_EXT_*` variables from the environment it pa
 
 ### Requirement: Running emulators are provided as a JSON array
 
-The `LSTK_EXT_CONTEXT` object SHALL include an `emulators` array, with one entry per LocalStack emulator currently running, so an extension can work against every running emulator rather than a single one. Each entry SHALL carry the emulator `type` (e.g. `aws`, `snowflake`, `azure`), the `endpoint` (a full URL resolved with the same discovery and host resolution used by built-in commands), and the `port`. When no emulator is running, `emulators` SHALL be an empty array (`[]`), not omitted, so an extension always decodes a list.
+The `LSTK_EXT_CONTEXT` object SHALL include an `emulators` array, with one entry per LocalStack emulator currently running, so an extension can work against every running emulator rather than a single one. Each entry SHALL carry the emulator `type` (e.g. `aws`, `snowflake`, `azure`), the `endpoint` (a full URL resolved with the same discovery and host resolution used by built-in commands), and the `port`. When no emulator is running, `emulators` SHALL be an empty array (`[]`), not omitted, so an extension always decodes a list. A container started as Azure SHALL also get an `aws` entry on the same port, since current images run both; lstk does not check the image.
 
 The `endpoint` SHALL be the URL at which that emulator type is served, built from the resolved `host:port`:
 

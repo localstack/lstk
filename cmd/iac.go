@@ -51,7 +51,7 @@ func requireRunningAWSEmulator(ctx context.Context, rt runtime.Runtime, sink out
 }
 
 // runningNonAWSEmulator returns the display name of a running non-AWS emulator
-// (e.g. Snowflake or Azure), or "" if none is running. The IaC proxy commands
+// (e.g. Snowflake), or "" if none is running. The IaC proxy commands
 // support only the AWS emulator, so this lets them give a specific error when a
 // different emulator is running instead of a misleading "AWS not running".
 func runningNonAWSEmulator(ctx context.Context, rt runtime.Runtime) string {

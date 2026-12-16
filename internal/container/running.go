@@ -60,9 +60,10 @@ func ResolveRunningContainerName(ctx context.Context, rt runtime.Runtime, c conf
 	return "", nil
 }
 
-// ResolveRunningServing returns the name of a running container that can serve requests for
-// c's emulator type, and the host port to use: one of that type on c's port, else an AWS or
-// Azure container that runs both. Lifecycle commands need the exact type and use
+// ResolveRunningServing returns the name of a running container to send requests for c's
+// emulator type to, and the host port to use: one of that type on c's port, else one started
+// as the other of AWS and Azure, since current images run both. Images from 2026.11 and
+// older do not, so the wrong emulator answers. Lifecycle commands need the exact type and use
 // ResolveRunningContainerName.
 func ResolveRunningServing(ctx context.Context, rt runtime.Runtime, c config.ContainerConfig) (name, port string, err error) {
 	name, err = ResolveRunningContainerName(ctx, rt, c)
@@ -89,15 +90,6 @@ func ResolveRunningServing(ctx context.Context, rt runtime.Runtime, c config.Con
 		return "", "", fmt.Errorf("failed to scan for running containers: %w", err)
 	}
 	if found == nil {
-		return "", "", nil
-	}
-	env, err := rt.ContainerEnv(ctx, found.Name)
-	if err != nil {
-		return "", "", nil // most likely stopped since the scan
-	}
-	// The emulator's own setting for what it runs. The image name cannot tell: older
-	// tags run only one emulator.
-	if envValue(env, "RUNTIME_COMPONENTS") != "fusion" {
 		return "", "", nil
 	}
 	return found.Name, found.BoundPort, nil

@@ -3,6 +3,7 @@ package container
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -47,41 +48,30 @@ func TestSelectContainersToStart_ReportsConflictWhileUnifiedImageRunsAzure(t *te
 	assert.Contains(t, buf.String(), "LocalStack Azure Emulator is running on port 4566")
 }
 
-func TestResolveRunningServing_FallsBackToAContainerThatRunsBoth(t *testing.T) {
-	envs := []struct {
-		name string
-		env  []string
-		err  error
-		ok   bool
-	}{
-		{name: "both emulators", env: []string{"RUNTIME_COMPONENTS=fusion"}, ok: true},
-		{name: "one emulator by choice", env: []string{"RUNTIME_COMPONENTS=fusion", "RUNTIME_COMPONENTS=azure"}},
-		{name: "single-emulator image", env: []string{"DEBUG=1"}},
-		{name: "container disappears", err: assert.AnError},
-	}
+func TestResolveRunningServing_FallsBackToTheOtherType(t *testing.T) {
 	for _, dir := range []struct{ wanted, running config.EmulatorType }{
 		{config.EmulatorAWS, config.EmulatorAzure},
 		{config.EmulatorAzure, config.EmulatorAWS},
 	} {
-		for _, tt := range envs {
-			t.Run(string(dir.wanted)+"/"+tt.name, func(t *testing.T) {
+		for _, running := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s/running=%t", dir.wanted, running), func(t *testing.T) {
 				c := config.ContainerConfig{Type: dir.wanted, Port: "4566"}
+				var found *runtime.RunningContainer
+				wantName, wantPort := "", ""
+				if running {
+					found = &runtime.RunningContainer{Name: "other", BoundPort: "4571"}
+					wantName, wantPort = "other", "4571"
+				}
 				mockRT := runtime.NewMockRuntime(gomock.NewController(t))
 				mockRT.EXPECT().IsRunning(gomock.Any(), c.Name()).Return(false, nil)
 				mockRT.EXPECT().FindRunningByType(gomock.Any(), dir.wanted, "4566/tcp").Return(nil, nil)
-				mockRT.EXPECT().FindRunningByType(gomock.Any(), dir.running, "4566/tcp").
-					Return(&runtime.RunningContainer{Name: "other", BoundPort: "4571"}, nil)
-				mockRT.EXPECT().ContainerEnv(gomock.Any(), "other").Return(tt.env, tt.err)
+				mockRT.EXPECT().FindRunningByType(gomock.Any(), dir.running, "4566/tcp").Return(found, nil)
 
 				name, port, err := ResolveRunningServing(context.Background(), mockRT, c)
 
 				require.NoError(t, err)
-				if tt.ok {
-					assert.Equal(t, "other", name)
-					assert.Equal(t, "4571", port)
-				} else {
-					assert.Empty(t, name)
-				}
+				assert.Equal(t, wantName, name)
+				assert.Equal(t, wantPort, port)
 			})
 		}
 	}
