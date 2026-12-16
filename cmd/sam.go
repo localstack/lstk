@@ -126,11 +126,12 @@ Examples:
 				return output.NewSilentError(fmt.Errorf("runtime not healthy: %w", err))
 			}
 
-			if err := requireRunningAWSEmulator(cmd.Context(), rt, sink, awsContainer, "sam"); err != nil {
+			port, err := requireRunningAWSEmulator(cmd.Context(), rt, sink, awsContainer, "sam")
+			if err != nil {
 				return err
 			}
 
-			host, _ := endpoint.ResolveHost(cmd.Context(), awsContainer.Port, cfg.LocalStackHost)
+			host, _ := endpoint.ResolveHost(cmd.Context(), port, cfg.LocalStackHost)
 
 			return samcli.Run(cmd.Context(), "http://"+host, account, region, regionSelected, sink, logger, samArgs)
 		},

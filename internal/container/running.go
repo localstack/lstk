@@ -49,7 +49,7 @@ func ResolveRunningContainerName(ctx context.Context, rt runtime.Runtime, c conf
 		return "", err
 	}
 
-	found, err := rt.FindRunningByImage(ctx, config.KnownImageReposForType(c.Type), containerPort)
+	found, err := rt.FindRunningByType(ctx, c.Type, containerPort)
 	if err != nil {
 		return "", fmt.Errorf("failed to scan for running containers: %w", err)
 	}
@@ -58,6 +58,38 @@ func ResolveRunningContainerName(ctx context.Context, rt runtime.Runtime, c conf
 	}
 
 	return "", nil
+}
+
+// ResolveRunningAWS returns the name of a running container that can serve AWS requests, and
+// the host port to use: the AWS emulator on its configured port, else an Azure container that
+// runs both emulators. Lifecycle commands need the exact type and use ResolveRunningContainerName.
+func ResolveRunningAWS(ctx context.Context, rt runtime.Runtime, awsContainer config.ContainerConfig) (name, port string, err error) {
+	name, err = ResolveRunningContainerName(ctx, rt, awsContainer)
+	if err != nil || name != "" {
+		return name, awsContainer.Port, err
+	}
+
+	containerPort, err := awsContainer.ContainerPort()
+	if err != nil {
+		return "", "", err
+	}
+	found, err := rt.FindRunningByType(ctx, config.EmulatorAzure, containerPort)
+	if err != nil {
+		return "", "", fmt.Errorf("failed to scan for running containers: %w", err)
+	}
+	if found == nil {
+		return "", "", nil
+	}
+	env, err := rt.ContainerEnv(ctx, found.Name)
+	if err != nil {
+		return "", "", nil // most likely stopped since the scan
+	}
+	// The emulator's own setting for what it runs. The image name cannot tell: older
+	// localstack-azure tags run only Azure.
+	if envValue(env, "RUNTIME_COMPONENTS") != "fusion" {
+		return "", "", nil
+	}
+	return found.Name, found.BoundPort, nil
 }
 
 // HandleNoRunningContainer emits the standard "not running" error for c

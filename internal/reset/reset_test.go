@@ -90,7 +90,7 @@ func TestReset_EmulatorNotRunning(t *testing.T) {
 	mockRT := runtime.NewMockRuntime(ctrl)
 	mockRT.EXPECT().IsHealthy(gomock.Any()).Return(nil)
 	mockRT.EXPECT().IsRunning(gomock.Any(), "localstack-aws").Return(false, nil)
-	mockRT.EXPECT().FindRunningByImage(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, nil)
+	mockRT.EXPECT().FindRunningByType(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, nil)
 
 	resetter := NewMockStateResetter(ctrl)
 	sink, rec, _ := captureEvents()

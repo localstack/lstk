@@ -26,6 +26,7 @@ import (
 	"github.com/moby/moby/client"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 
+	"github.com/localstack/lstk/internal/config"
 	"github.com/localstack/lstk/internal/output"
 )
 
@@ -41,6 +42,8 @@ const (
 	managedLabelKey       = "cloud.localstack.lstk"
 	managedLabelValue     = "true"
 	imageOverrideLabelKey = "cloud.localstack.lstk.image-override"
+	// The image name cannot tell the type of a container that runs a unified image.
+	emulatorTypeLabelKey = "cloud.localstack.lstk.emulator-type"
 )
 
 type DockerRuntime struct {
@@ -499,6 +502,9 @@ func (d *DockerRuntime) Start(ctx context.Context, config ContainerConfig) (stri
 	if config.ImageOverride {
 		labels[imageOverrideLabelKey] = "true"
 	}
+	if config.EmulatorType != "" {
+		labels[emulatorTypeLabelKey] = string(config.EmulatorType)
+	}
 
 	containerConfig := &container.Config{
 		Image:        config.Image,
@@ -744,6 +750,16 @@ func (d *DockerRuntime) GetBoundPort(ctx context.Context, containerName string, 
 }
 
 func (d *DockerRuntime) FindRunningByImage(ctx context.Context, imageRepos []string, containerPort string) (*RunningContainer, error) {
+	return d.findRunning(ctx, imageRepos, containerPort, func(*RunningContainer) bool { return true })
+}
+
+func (d *DockerRuntime) FindRunningByType(ctx context.Context, emulatorType config.EmulatorType, containerPort string) (*RunningContainer, error) {
+	return d.findRunning(ctx, config.KnownImageRepos(), containerPort, func(c *RunningContainer) bool {
+		return c.EmulatorType() == emulatorType
+	})
+}
+
+func (d *DockerRuntime) findRunning(ctx context.Context, imageRepos []string, containerPort string, matches func(*RunningContainer) bool) (*RunningContainer, error) {
 	list, err := d.client.ContainerList(ctx, client.ContainerListOptions{
 		Filters: make(client.Filters).Add("status", "running"),
 	})
@@ -770,11 +786,15 @@ func (d *DockerRuntime) FindRunningByImage(ctx context.Context, imageRepos []str
 				if len(c.Names) > 0 {
 					name = strings.TrimPrefix(c.Names[0], "/")
 				}
-				return &RunningContainer{
-					Name:      name,
-					Image:     c.Image,
-					BoundPort: strconv.Itoa(int(p.PublicPort)),
-				}, nil
+				found := &RunningContainer{
+					Name:        name,
+					Image:       c.Image,
+					BoundPort:   strconv.Itoa(int(p.PublicPort)),
+					LabeledType: config.EmulatorType(c.Labels[emulatorTypeLabelKey]),
+				}
+				if matches(found) {
+					return found, nil
+				}
 			}
 		}
 	}

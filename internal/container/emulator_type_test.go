@@ -76,20 +76,25 @@ func TestApplyEmulatorType_NoOpWhenMatching(t *testing.T) {
 }
 
 func TestApplyEmulatorType_ErrorsWhenImageSet(t *testing.T) {
-	content := "[[containers]]\ntype = \"aws\"\ntag = \"latest\"\nport = \"4566\"\nimage = \"my-registry.example.com/localstack-pro:3.0\"\n"
-	path := loadTempConfig(t, content)
-	cfg, err := config.Get()
-	require.NoError(t, err)
+	// The second image runs AWS and Azure, but not the requested Snowflake.
+	for _, image := range []string{"my-registry.example.com/localstack-pro:3.0", "localstack/localstack:dev"} {
+		t.Run(image, func(t *testing.T) {
+			content := "[[containers]]\ntype = \"aws\"\ntag = \"latest\"\nport = \"4566\"\nimage = \"" + image + "\"\n"
+			path := loadTempConfig(t, content)
+			cfg, err := config.Get()
+			require.NoError(t, err)
 
-	var buf bytes.Buffer
-	_, err = ApplyEmulatorType(context.Background(), mockRuntimeNothingRunning(t), output.NewPlainSink(&buf), config.EmulatorSnowflake, cfg.Containers, false, path)
-	require.Error(t, err)
-	assert.True(t, output.IsSilent(err))
-	assert.Contains(t, buf.String(), "custom image")
+			var buf bytes.Buffer
+			_, err = ApplyEmulatorType(context.Background(), mockRuntimeNothingRunning(t), output.NewPlainSink(&buf), config.EmulatorSnowflake, cfg.Containers, false, path)
+			require.Error(t, err)
+			assert.True(t, output.IsSilent(err))
+			assert.Contains(t, buf.String(), "custom image")
 
-	data, readErr := os.ReadFile(path)
-	require.NoError(t, readErr)
-	assert.Equal(t, content, string(data))
+			data, readErr := os.ReadFile(path)
+			require.NoError(t, readErr)
+			assert.Equal(t, content, string(data))
+		})
+	}
 }
 
 // TestApplyEmulatorType_ErrorsWhenNoContainersBlock exercises the defensive

@@ -44,7 +44,7 @@ func TestStartImageFlagRejectsKnownImageOfAnotherType(t *testing.T) {
 
 	require.Error(t, err)
 	requireExitCode(t, 1, err)
-	assert.Contains(t, stdout+stderr, "localstack/snowflake is a Snowflake emulator image")
+	assert.Contains(t, stdout+stderr, "localstack/snowflake runs the Snowflake emulator")
 	data, readErr := os.ReadFile(configFile)
 	require.NoError(t, readErr)
 	assert.Equal(t, content, string(data), "the config must not change when --image is rejected")
@@ -60,7 +60,7 @@ func TestStartImageFlagKnowsSnowflakeNextIsSnowflake(t *testing.T) {
 
 	require.Error(t, err)
 	requireExitCode(t, 1, err)
-	assert.Contains(t, stdout+stderr, "localstack/snowflake-next is a Snowflake emulator image")
+	assert.Contains(t, stdout+stderr, "localstack/snowflake-next runs the Snowflake emulator")
 	assert.Contains(t, stdout+stderr, "lstk --type snowflake --image localstack/snowflake-next")
 }
 
@@ -74,7 +74,169 @@ func TestRestartImageFlagRejectsKnownImageOfAnotherType(t *testing.T) {
 
 	require.Error(t, err)
 	requireExitCode(t, 1, err)
-	assert.Contains(t, stdout+stderr, "localstack/snowflake is a Snowflake emulator image")
+	assert.Contains(t, stdout+stderr, "localstack/snowflake runs the Snowflake emulator")
+}
+
+func TestStartImageFlagAcceptsUnifiedImageForAzure(t *testing.T) {
+	t.Parallel()
+	for _, image := range []string{"localstack/localstack:dev", "localstack/localstack-pro:dev"} {
+		t.Run(image, func(t *testing.T) {
+			t.Parallel()
+			e, _ := typeTestEnv(t)
+			configFile := writeTestConfig(t, "[[containers]]\ntype = \"aws\"\nport = \"4566\"\n")
+
+			// Docker is unreachable here, so getting as far as the switch is the success signal.
+			stdout, stderr, _ := runLstk(t, testContext(t), t.TempDir(), e,
+				"--config", configFile, "--non-interactive", "start", "--type", "azure", "--image", image)
+
+			assert.NotContains(t, stdout+stderr, "wrong emulator type")
+			assert.Contains(t, stdout, "Switched configured emulator to Azure")
+		})
+	}
+}
+
+func TestRestartImageFlagAcceptsUnifiedImageForAzure(t *testing.T) {
+	t.Parallel()
+	e, _ := typeTestEnv(t)
+	configFile := writeTestConfig(t, "[[containers]]\ntype = \"azure\"\nport = \"4566\"\n")
+
+	stdout, stderr, err := runLstk(t, testContext(t), t.TempDir(), e,
+		"--config", configFile, "--non-interactive", "restart", "--image", "localstack/localstack:dev")
+
+	require.Error(t, err)
+	assert.NotContains(t, stdout+stderr, "wrong emulator type")
+	assert.Contains(t, stdout+stderr, "Docker", "restart should get past the image check and fail on the unreachable runtime")
+}
+
+func TestStartTypeFlagSwitchesToAzureWithUnifiedImageInConfig(t *testing.T) {
+	t.Parallel()
+	e, _ := typeTestEnv(t)
+	configFile := writeTestConfig(t, "[[containers]]\ntype = \"aws\"\nport = \"4566\"\nimage = \"localstack/localstack:dev\"\n")
+
+	stdout, _, _ := runLstk(t, testContext(t), t.TempDir(), e,
+		"--config", configFile, "--non-interactive", "start", "--type", "azure")
+
+	assert.NotContains(t, stdout, "Cannot switch emulator")
+	assert.Contains(t, stdout, "Switched configured emulator to Azure")
+	data, err := os.ReadFile(configFile)
+	require.NoError(t, err)
+	assert.Contains(t, string(data), `type = "azure"`)
+	assert.Contains(t, string(data), `image = "localstack/localstack:dev"`)
+}
+
+func TestStartImageFlagRejectsUnifiedImageForSnowflake(t *testing.T) {
+	t.Parallel()
+	e, _ := typeTestEnv(t)
+	const content = "[[containers]]\ntype = \"aws\"\nport = \"4566\"\n"
+	configFile := writeTestConfig(t, content)
+
+	stdout, stderr, err := runLstk(t, testContext(t), t.TempDir(), e,
+		"--config", configFile, "--non-interactive", "start", "--type", "snowflake", "--image", "localstack/localstack:dev")
+
+	require.Error(t, err)
+	requireExitCode(t, 1, err)
+	assert.Contains(t, stdout+stderr, "localstack/localstack:dev runs the AWS or Azure emulator")
+	assert.Contains(t, stdout+stderr, "lstk --type aws --image localstack/localstack:dev")
+	assert.Contains(t, stdout+stderr, "lstk --type azure --image localstack/localstack:dev")
+	data, readErr := os.ReadFile(configFile)
+	require.NoError(t, readErr)
+	assert.Equal(t, content, string(data), "the config must not change when --image is rejected")
+}
+
+// The image name alone says AWS here; only the label lstk sets on its containers tells them apart.
+func TestUnifiedImageStartedAsAzureIsNotMistakenForAWS(t *testing.T) {
+	requireDocker(t)
+	cleanup()
+	cleanupAzure()
+	t.Cleanup(cleanup)
+
+	ctx := testContext(t)
+	const fakeImage = "localstack/localstack:test-fake"
+	commitTestImage(t, ctx, fakeImage, "lstk-unified-src", `LABEL "cloud.localstack.lstk.emulator-type"="azure"`)
+	// Not the default name, so the container can only be found by image and label.
+	const name = "localstack-external-azure"
+	startExternalContainer(t, ctx, fakeImage, name, "4566")
+
+	const content = "[[containers]]\ntype = \"azure\"\nport = \"4566\"\n"
+	e, _ := typeTestEnvWithDocker(t)
+
+	t.Run("type switch is refused", func(t *testing.T) {
+		configFile := writeTestConfig(t, content)
+		stdout, _, err := runLstk(t, ctx, t.TempDir(), e, "--config", configFile, "--non-interactive", "start", "--type", "aws")
+
+		require.Error(t, err)
+		assert.Contains(t, stdout, "LocalStack Azure Emulator is running on port 4566")
+		data, readErr := os.ReadFile(configFile)
+		require.NoError(t, readErr)
+		assert.Equal(t, content, string(data))
+	})
+
+	t.Run("start from an AWS config reports the conflict", func(t *testing.T) {
+		configFile := writeTestConfig(t, "[[containers]]\ntype = \"aws\"\nport = \"4566\"\n")
+		stdout, _, err := runLstk(t, ctx, t.TempDir(), e, "--config", configFile, "--non-interactive", "start")
+
+		require.Error(t, err)
+		assert.Contains(t, stdout, "LocalStack Azure Emulator is running on port 4566")
+	})
+
+	t.Run("stop from an AWS config leaves it running", func(t *testing.T) {
+		configFile := writeTestConfig(t, "[[containers]]\ntype = \"aws\"\nport = \"4566\"\n")
+		stdout, _, err := runLstk(t, ctx, t.TempDir(), e, "--config", configFile, "--non-interactive", "stop")
+
+		require.Error(t, err)
+		assert.Contains(t, stdout, "LocalStack AWS Emulator is not running")
+		inspect, err := dockerClient.ContainerInspect(ctx, name, client.ContainerInspectOptions{})
+		require.NoError(t, err)
+		assert.True(t, inspect.Container.State.Running)
+	})
+
+	t.Run("stop from an Azure config finds it", func(t *testing.T) {
+		configFile := writeTestConfig(t, content)
+		_, stderr, err := runLstk(t, ctx, t.TempDir(), e, "--config", configFile, "--non-interactive", "stop")
+		require.NoError(t, err, stderr)
+		_, err = dockerClient.ContainerInspect(ctx, name, client.ContainerInspectOptions{})
+		assert.Error(t, err, "the container should be gone")
+	})
+}
+
+func TestAWSCommandsUseUnifiedImageStartedAsAzure(t *testing.T) {
+	requireDocker(t)
+	cleanup()
+	cleanupAzure()
+	t.Cleanup(cleanup)
+
+	ctx := testContext(t)
+	const fakeImage = "localstack/localstack-azure:test-fake" // what a plain --type azure runs
+	commitTestImage(t, ctx, fakeImage, "lstk-unified-src", "ENV RUNTIME_COMPONENTS=fusion")
+	startExternalContainer(t, ctx, fakeImage, "localstack-azure", "4571")
+
+	configFile := writeTestConfig(t, "[[containers]]\ntype = \"azure\"\nport = \"4571\"\n")
+	for _, tt := range []struct {
+		binDir string
+		args   []string
+	}{
+		{writeFakeAWS(t), []string{"aws", "s3", "ls"}},
+		{writeFakeCDK(t, "2.177.0"), []string{"cdk", "deploy"}},
+	} {
+		t.Run(tt.args[0], func(t *testing.T) {
+			e, _ := typeTestEnvWithDocker(t)
+			stdout, stderr, err := runLstk(t, ctx, t.TempDir(), e.With("PATH", tt.binDir), append([]string{"--config", configFile, "--non-interactive"}, tt.args...)...)
+
+			require.NoError(t, err, stdout+stderr)
+			assert.Regexp(t, `ENDPOINT(_URL)?[:=]http://\S+:4571`, stdout)
+		})
+	}
+
+	t.Run("extension", func(t *testing.T) {
+		extDir := t.TempDir()
+		installExtension(t, extDir, "ref")
+		e, _ := typeTestEnvWithDocker(t)
+		stdout, stderr, err := runLstk(t, ctx, t.TempDir(), e.With("PATH", extDir), "--config", configFile, "ref")
+
+		require.NoError(t, err, stdout+stderr)
+		assert.Regexp(t, `EMULATOR=aws http://\S+:4571 4571`, stdout)
+		assert.Regexp(t, `EMULATOR=azure https://\S+:4571 4571`, stdout)
+	})
 }
 
 func TestStartImageFlagFirstRunDoesNotWriteImageToConfig(t *testing.T) {
