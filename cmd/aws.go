@@ -193,7 +193,7 @@ Examples:
 					return output.NewSilentError(fmt.Errorf("runtime not healthy: %w", err))
 				}
 
-				runningName, port, err := container.ResolveRunningAWS(cmd.Context(), rt, awsContainer)
+				runningName, port, err := container.ResolveRunningServing(cmd.Context(), rt, awsContainer)
 				if err != nil {
 					return fmt.Errorf("checking emulator status: %w", err)
 				}

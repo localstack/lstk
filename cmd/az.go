@@ -222,7 +222,7 @@ func azPreflight(ctx context.Context, cfg *env.Env, sink output.Sink, target *en
 		return "", output.NewSilentError(fmt.Errorf("runtime not healthy: %w", err))
 	}
 
-	runningName, err := container.ResolveRunningContainerName(ctx, rt, azureContainer)
+	runningName, port, err := resolveRunningAzure(ctx, rt, azureContainer)
 	if err != nil {
 		return "", fmt.Errorf("checking emulator status: %w", err)
 	}
@@ -230,7 +230,7 @@ func azPreflight(ctx context.Context, cfg *env.Env, sink output.Sink, target *en
 		return "", container.HandleNoRunningContainer(sink, azureContainer)
 	}
 
-	resolvedHost, dnsOK := endpoint.ResolveHost(ctx, azureContainer.Port, cfg.LocalStackHost)
+	resolvedHost, dnsOK := endpoint.ResolveHost(ctx, port, cfg.LocalStackHost)
 	if !dnsOK {
 		sink.Emit(output.ErrorEvent{
 			Title: "DNS resolution required for 'lstk az'",
@@ -244,4 +244,19 @@ func azPreflight(ctx context.Context, cfg *env.Env, sink output.Sink, target *en
 	}
 
 	return azureconfig.BuildEndpoint(resolvedHost), nil
+}
+
+// resolveRunningAzure returns the running container that serves Azure and the host port it is
+// bound to, which can differ from the configured one.
+func resolveRunningAzure(ctx context.Context, rt runtime.Runtime, azureContainer config.ContainerConfig) (name, port string, err error) {
+	name, port, err = container.ResolveRunningServing(ctx, rt, azureContainer)
+	if err != nil || name == "" {
+		return "", "", err
+	}
+	if containerPort, err := azureContainer.ContainerPort(); err == nil {
+		if bound, err := rt.GetBoundPort(ctx, name, containerPort); err == nil {
+			port = bound
+		}
+	}
+	return name, port, nil
 }

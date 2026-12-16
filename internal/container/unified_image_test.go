@@ -47,54 +47,67 @@ func TestSelectContainersToStart_ReportsConflictWhileUnifiedImageRunsAzure(t *te
 	assert.Contains(t, buf.String(), "LocalStack Azure Emulator is running on port 4566")
 }
 
-func TestResolveRunningAWS_FallsBackToAnAzureContainerThatRunsBoth(t *testing.T) {
-	tests := []struct {
-		name     string
-		env      []string
-		wantName string
-		wantPort string
+func TestResolveRunningServing_FallsBackToAContainerThatRunsBoth(t *testing.T) {
+	envs := []struct {
+		name string
+		env  []string
+		err  error
+		ok   bool
 	}{
-		{"both emulators", []string{"RUNTIME_COMPONENTS=fusion"}, "localstack-azure", "4571"},
-		{"Azure only by choice", []string{"RUNTIME_COMPONENTS=azure"}, "", ""},
-		{"Azure-only image", []string{"DEBUG=1"}, "", ""},
+		{name: "both emulators", env: []string{"RUNTIME_COMPONENTS=fusion"}, ok: true},
+		{name: "one emulator by choice", env: []string{"RUNTIME_COMPONENTS=fusion", "RUNTIME_COMPONENTS=azure"}},
+		{name: "single-emulator image", env: []string{"DEBUG=1"}},
+		{name: "container disappears", err: assert.AnError},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			mockRT := runtime.NewMockRuntime(gomock.NewController(t))
-			mockRT.EXPECT().IsRunning(gomock.Any(), "localstack-aws").Return(false, nil)
-			mockRT.EXPECT().FindRunningByType(gomock.Any(), config.EmulatorAWS, "4566/tcp").Return(nil, nil)
-			mockRT.EXPECT().FindRunningByType(gomock.Any(), config.EmulatorAzure, "4566/tcp").
-				Return(&runtime.RunningContainer{Name: "localstack-azure", Image: "localstack/localstack-azure:dev", BoundPort: "4571"}, nil)
-			mockRT.EXPECT().ContainerEnv(gomock.Any(), "localstack-azure").Return(tt.env, nil)
+	for _, dir := range []struct{ wanted, running config.EmulatorType }{
+		{config.EmulatorAWS, config.EmulatorAzure},
+		{config.EmulatorAzure, config.EmulatorAWS},
+	} {
+		for _, tt := range envs {
+			t.Run(string(dir.wanted)+"/"+tt.name, func(t *testing.T) {
+				c := config.ContainerConfig{Type: dir.wanted, Port: "4566"}
+				mockRT := runtime.NewMockRuntime(gomock.NewController(t))
+				mockRT.EXPECT().IsRunning(gomock.Any(), c.Name()).Return(false, nil)
+				mockRT.EXPECT().FindRunningByType(gomock.Any(), dir.wanted, "4566/tcp").Return(nil, nil)
+				mockRT.EXPECT().FindRunningByType(gomock.Any(), dir.running, "4566/tcp").
+					Return(&runtime.RunningContainer{Name: "other", BoundPort: "4571"}, nil)
+				mockRT.EXPECT().ContainerEnv(gomock.Any(), "other").Return(tt.env, tt.err)
 
-			name, port, err := ResolveRunningAWS(context.Background(), mockRT, config.ContainerConfig{Type: config.EmulatorAWS, Port: "4566"})
+				name, port, err := ResolveRunningServing(context.Background(), mockRT, c)
 
-			require.NoError(t, err)
-			assert.Equal(t, tt.wantName, name)
-			assert.Equal(t, tt.wantPort, port)
-		})
+				require.NoError(t, err)
+				if tt.ok {
+					assert.Equal(t, "other", name)
+					assert.Equal(t, "4571", port)
+				} else {
+					assert.Empty(t, name)
+				}
+			})
+		}
 	}
 }
 
-func TestResolveRunningAWS_PrefersAContainerStartedAsAWS(t *testing.T) {
-	mockRT := runtime.NewMockRuntime(gomock.NewController(t))
-	mockRT.EXPECT().IsRunning(gomock.Any(), "localstack-aws").Return(true, nil)
+func TestResolveRunningServing_PrefersAContainerStartedAsTheWantedType(t *testing.T) {
+	for _, wanted := range []config.EmulatorType{config.EmulatorAWS, config.EmulatorAzure} {
+		c := config.ContainerConfig{Type: wanted, Port: "4580"}
+		mockRT := runtime.NewMockRuntime(gomock.NewController(t))
+		mockRT.EXPECT().IsRunning(gomock.Any(), c.Name()).Return(true, nil)
 
-	name, port, err := ResolveRunningAWS(context.Background(), mockRT, config.ContainerConfig{Type: config.EmulatorAWS, Port: "4580"})
+		name, port, err := ResolveRunningServing(context.Background(), mockRT, c)
 
-	require.NoError(t, err)
-	assert.Equal(t, "localstack-aws", name)
-	assert.Equal(t, "4580", port)
+		require.NoError(t, err)
+		assert.Equal(t, c.Name(), name)
+		assert.Equal(t, "4580", port)
+	}
 }
 
-func TestResolveRunningAWS_IgnoresAzureContainerThatDisappears(t *testing.T) {
+func TestResolveRunningServing_SnowflakeHasNoFallback(t *testing.T) {
+	c := config.ContainerConfig{Type: config.EmulatorSnowflake, Port: "4566"}
 	mockRT := runtime.NewMockRuntime(gomock.NewController(t))
-	mockRT.EXPECT().IsRunning(gomock.Any(), "localstack-aws").Return(false, nil)
-	mockRT.EXPECT().FindRunningByType(gomock.Any(), config.EmulatorAWS, "4566/tcp").Return(nil, nil)
-	mockRT.EXPECT().FindRunningByType(gomock.Any(), config.EmulatorAzure, "4566/tcp").Return(unifiedContainer(config.EmulatorAzure), nil)
-	mockRT.EXPECT().ContainerEnv(gomock.Any(), "custom").Return(nil, assert.AnError)
+	mockRT.EXPECT().IsRunning(gomock.Any(), c.Name()).Return(false, nil)
+	mockRT.EXPECT().FindRunningByType(gomock.Any(), config.EmulatorSnowflake, "4566/tcp").Return(nil, nil)
 
-	name, _, err := ResolveRunningAWS(context.Background(), mockRT, config.ContainerConfig{Type: config.EmulatorAWS, Port: "4566"})
+	name, _, err := ResolveRunningServing(context.Background(), mockRT, c)
 
 	require.NoError(t, err)
 	assert.Empty(t, name)

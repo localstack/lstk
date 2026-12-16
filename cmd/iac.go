@@ -28,7 +28,7 @@ import (
 // lstk command name used in the message (e.g. "terraform"/"cdk"). It returns the
 // host port to use when a container that serves AWS is running.
 func requireRunningAWSEmulator(ctx context.Context, rt runtime.Runtime, sink output.Sink, awsContainer config.ContainerConfig, cmdLabel string) (port string, err error) {
-	runningName, port, err := container.ResolveRunningAWS(ctx, rt, awsContainer)
+	runningName, port, err := container.ResolveRunningServing(ctx, rt, awsContainer)
 	if err != nil {
 		return "", fmt.Errorf("checking emulator status: %w", err)
 	}

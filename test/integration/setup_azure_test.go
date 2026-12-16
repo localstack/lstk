@@ -1,10 +1,13 @@
 package integration_test
 
 import (
+	"context"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/localstack/lstk/internal/snap"
 	"github.com/localstack/lstk/test/integration/env"
@@ -79,7 +82,7 @@ func TestSetupAzureNonInteractiveRunsWithoutTerminal(t *testing.T) {
 	t.Parallel()
 
 	_, stderr, err := runLstk(t, testContext(t), "",
-		env.WithHome(t.TempDir()),
+		append(env.WithHome(t.TempDir()), unreachableDockerHost),
 		"setup", "azure",
 	)
 	require.Error(t, err)
@@ -94,7 +97,7 @@ func TestSetupAzureAliasAz(t *testing.T) {
 	t.Parallel()
 
 	_, stderr, err := runLstk(t, testContext(t), "",
-		env.WithHome(t.TempDir()),
+		append(env.WithHome(t.TempDir()), unreachableDockerHost),
 		"setup", "az",
 	)
 	require.Error(t, err)
@@ -204,4 +207,21 @@ func TestSetupAzureAndAzCommandSucceed(t *testing.T) {
 	)
 	require.NoError(t, err, "non-interactive setup azure failed: stdout=%s stderr=%s", stdoutNI, stderrNI)
 	assert.Contains(t, stdoutNI, "Azure CLI integration ready")
+}
+
+// A Docker daemon that accepts connections but never answers must not block setup.
+func TestSetupAzureDoesNotHangOnUnresponsiveDocker(t *testing.T) {
+	t.Parallel()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = listener.Close() })
+
+	ctx, cancel := context.WithTimeout(testContext(t), 30*time.Second)
+	defer cancel()
+	e := env.WithHome(t.TempDir()).With("PATH", writeFakeAz(t, 0))
+	_, stderr, err := runLstk(t, ctx, t.TempDir(), append(e, "DOCKER_HOST=tcp://"+listener.Addr().String()), "setup", "azure")
+
+	require.Error(t, err)
+	require.NoError(t, ctx.Err(), "setup azure hung")
+	assert.Contains(t, stderr, "no azure emulator configured")
 }

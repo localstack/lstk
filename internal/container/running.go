@@ -60,20 +60,31 @@ func ResolveRunningContainerName(ctx context.Context, rt runtime.Runtime, c conf
 	return "", nil
 }
 
-// ResolveRunningAWS returns the name of a running container that can serve AWS requests, and
-// the host port to use: the AWS emulator on its configured port, else an Azure container that
-// runs both emulators. Lifecycle commands need the exact type and use ResolveRunningContainerName.
-func ResolveRunningAWS(ctx context.Context, rt runtime.Runtime, awsContainer config.ContainerConfig) (name, port string, err error) {
-	name, err = ResolveRunningContainerName(ctx, rt, awsContainer)
+// ResolveRunningServing returns the name of a running container that can serve requests for
+// c's emulator type, and the host port to use: one of that type on c's port, else an AWS or
+// Azure container that runs both. Lifecycle commands need the exact type and use
+// ResolveRunningContainerName.
+func ResolveRunningServing(ctx context.Context, rt runtime.Runtime, c config.ContainerConfig) (name, port string, err error) {
+	name, err = ResolveRunningContainerName(ctx, rt, c)
 	if err != nil || name != "" {
-		return name, awsContainer.Port, err
+		return name, c.Port, err
 	}
 
-	containerPort, err := awsContainer.ContainerPort()
+	var other config.EmulatorType
+	switch c.Type {
+	case config.EmulatorAWS:
+		other = config.EmulatorAzure
+	case config.EmulatorAzure:
+		other = config.EmulatorAWS
+	default:
+		return "", "", nil
+	}
+
+	containerPort, err := c.ContainerPort()
 	if err != nil {
 		return "", "", err
 	}
-	found, err := rt.FindRunningByType(ctx, config.EmulatorAzure, containerPort)
+	found, err := rt.FindRunningByType(ctx, other, containerPort)
 	if err != nil {
 		return "", "", fmt.Errorf("failed to scan for running containers: %w", err)
 	}
@@ -85,7 +96,7 @@ func ResolveRunningAWS(ctx context.Context, rt runtime.Runtime, awsContainer con
 		return "", "", nil // most likely stopped since the scan
 	}
 	// The emulator's own setting for what it runs. The image name cannot tell: older
-	// localstack-azure tags run only Azure.
+	// tags run only one emulator.
 	if envValue(env, "RUNTIME_COMPONENTS") != "fusion" {
 		return "", "", nil
 	}

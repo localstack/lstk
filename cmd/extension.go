@@ -150,7 +150,7 @@ func resolveEmulators(ctx context.Context, cfg *env.Env, logger log.Logger) []ex
 // resolveRunningAWSName also finds an Azure container that runs both emulators, so extensions
 // that need AWS still get an endpoint.
 func resolveRunningAWSName(ctx context.Context, rt runtime.Runtime, c config.ContainerConfig) (string, error) {
-	name, _, err := container.ResolveRunningAWS(ctx, rt, c)
+	name, _, err := container.ResolveRunningServing(ctx, rt, c)
 	return name, err
 }
 
