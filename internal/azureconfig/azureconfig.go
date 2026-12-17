@@ -14,7 +14,6 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/localstack/lstk/internal/azurecli"
-	"github.com/localstack/lstk/internal/config"
 	"github.com/localstack/lstk/internal/endpoint"
 	"github.com/localstack/lstk/internal/output"
 )
@@ -140,29 +139,24 @@ func ActiveCloud(ctx context.Context, azEnv []string) (string, error) {
 	return strings.TrimSpace(stdout), nil
 }
 
-// RunSetup derives the LocalStack Azure endpoint from the configured containers
-// and runs Setup against the isolated Azure CLI config dir under lstkConfigDir.
+// RunSetup derives the LocalStack Azure endpoint from the emulator's host port, which
+// findPort returns (empty when there is no Azure emulator), and runs Setup against the
+// isolated Azure CLI config dir under lstkConfigDir.
 // It works with any sink, so it serves both the interactive (TUI) and
 // non-interactive (plain) paths.
-func RunSetup(ctx context.Context, sink output.Sink, containers []config.ContainerConfig, localStackHost, lstkConfigDir string) error {
+func RunSetup(ctx context.Context, sink output.Sink, findPort func(context.Context) string, localStackHost, lstkConfigDir string) error {
 	// Check the cheapest prerequisite first: without `az` nothing else
 	// matters, and a DNS resolution error would only be noise.
 	if err := azurecli.CheckInstalled(); err != nil {
 		return err
 	}
 
-	var azureContainer *config.ContainerConfig
-	for i := range containers {
-		if containers[i].Type == config.EmulatorAzure {
-			azureContainer = &containers[i]
-			break
-		}
-	}
-	if azureContainer == nil {
+	port := findPort(ctx)
+	if port == "" {
 		return fmt.Errorf("no azure emulator configured — run 'lstk start' and select the Azure emulator first")
 	}
 
-	resolvedHost, dnsOK := endpoint.ResolveHost(ctx, azureContainer.Port, localStackHost)
+	resolvedHost, dnsOK := endpoint.ResolveHost(ctx, port, localStackHost)
 	if !dnsOK {
 		return fmt.Errorf(
 			"could not resolve *.%s to 127.0.0.1 — Azure setup requires DNS resolution because the Azure emulator serves endpoints under *.%s; configure DNS or set LOCALSTACK_HOST",

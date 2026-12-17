@@ -120,7 +120,11 @@ func resolveEmulators(ctx context.Context, cfg *env.Env, logger log.Logger) []ex
 
 	var emulators []extension.Emulator
 	for _, c := range emulatorCandidates() {
-		name, err := container.ResolveRunningContainerName(ctx, rt, c)
+		resolve := container.ResolveRunningContainerName
+		if c.Type == config.EmulatorAWS {
+			resolve = resolveRunningAWSName
+		}
+		name, err := resolve(ctx, rt, c)
 		if err != nil || name == "" {
 			continue
 		}
@@ -141,6 +145,13 @@ func resolveEmulators(ctx context.Context, cfg *env.Env, logger log.Logger) []ex
 		})
 	}
 	return emulators
+}
+
+// resolveRunningAWSName also finds a container started as Azure, since current images run both,
+// so extensions that need AWS still get an endpoint.
+func resolveRunningAWSName(ctx context.Context, rt runtime.Runtime, c config.ContainerConfig) (string, error) {
+	name, _, err := container.ResolveRunningServing(ctx, rt, c)
+	return name, err
 }
 
 // emulatorCandidates returns the containers to probe for a running emulator: the

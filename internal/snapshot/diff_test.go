@@ -176,7 +176,7 @@ func TestDiffPod_EmulatorNotRunning(t *testing.T) {
 	mockRT := runtime.NewMockRuntime(ctrl)
 	mockRT.EXPECT().IsHealthy(gomock.Any()).Return(nil)
 	mockRT.EXPECT().IsRunning(gomock.Any(), "localstack-aws").Return(false, nil)
-	mockRT.EXPECT().FindRunningByImage(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, nil)
+	mockRT.EXPECT().FindRunningByType(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, nil)
 
 	differ := NewMockPodDiffer(ctrl)
 	sink, getEvents := captureEvents(t)

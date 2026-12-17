@@ -80,38 +80,39 @@ var knownImages = []struct {
 	Type        EmulatorType
 	ProductName string
 	Default     bool
+	AlsoRuns    []EmulatorType // further emulators in the image; older tags may lack them
 }{
-	{EmulatorAWS, "localstack-pro", true},
-	{EmulatorAWS, "localstack", false},
-	{EmulatorSnowflake, "snowflake", true},
-	{EmulatorSnowflake, "snowflake-next", false}, // preview, run with --image
-	{EmulatorAzure, "localstack-azure", true},
+	{EmulatorAWS, "localstack-pro", true, []EmulatorType{EmulatorAzure}},
+	{EmulatorAWS, "localstack", false, []EmulatorType{EmulatorAzure}},
+	{EmulatorSnowflake, "snowflake", true, nil},
+	{EmulatorSnowflake, "snowflake-next", false, nil}, // preview, run with --image
+	{EmulatorAzure, "localstack-azure", true, nil},
 }
 
+// EmulatorTypeForImage returns the type to assume for a container of this image when
+// nothing else identifies it, or "" for an unknown image.
 func EmulatorTypeForImage(image string) EmulatorType {
+	if types := EmulatorTypesForImage(image); len(types) > 0 {
+		return types[0]
+	}
+	return ""
+}
+
+// EmulatorTypesForImage returns every emulator type this image can run, or nil for an unknown image.
+func EmulatorTypesForImage(image string) []EmulatorType {
 	repo, _, _ := strings.Cut(image, ":")
 	for _, e := range knownImages {
 		if dockerRegistry+"/"+e.ProductName == repo {
-			return e.Type
+			return append([]EmulatorType{e.Type}, e.AlsoRuns...)
 		}
 	}
-	return ""
+	return nil
 }
 
 func KnownImageRepos() []string {
 	repos := make([]string, len(knownImages))
 	for i, e := range knownImages {
 		repos[i] = dockerRegistry + "/" + e.ProductName
-	}
-	return repos
-}
-
-func KnownImageReposForType(t EmulatorType) []string {
-	var repos []string
-	for _, e := range knownImages {
-		if e.Type == t {
-			repos = append(repos, dockerRegistry+"/"+e.ProductName)
-		}
 	}
 	return repos
 }

@@ -1,8 +1,10 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/localstack/lstk/internal/awsconfig"
 	"github.com/localstack/lstk/internal/azureconfig"
@@ -10,6 +12,7 @@ import (
 	"github.com/localstack/lstk/internal/endpoint"
 	"github.com/localstack/lstk/internal/env"
 	"github.com/localstack/lstk/internal/output"
+	"github.com/localstack/lstk/internal/runtime"
 	"github.com/localstack/lstk/internal/ui"
 	"github.com/spf13/cobra"
 )
@@ -80,10 +83,37 @@ func newSetupAzureCmd(cfg *env.Env) *cobra.Command {
 				return fmt.Errorf("failed to resolve config directory: %w", err)
 			}
 
+			findPort := func(ctx context.Context) string { return azureSetupPort(ctx, cfg, appConfig.Containers) }
 			if isInteractiveMode(cfg) {
-				return ui.RunSetupAzure(cmd.Context(), appConfig.Containers, cfg.LocalStackHost, configDir)
+				return ui.RunSetupAzure(cmd.Context(), findPort, cfg.LocalStackHost, configDir)
 			}
-			return azureconfig.RunSetup(cmd.Context(), output.NewPlainSink(os.Stdout), appConfig.Containers, cfg.LocalStackHost, configDir)
+			return azureconfig.RunSetup(cmd.Context(), output.NewPlainSink(os.Stdout), findPort, cfg.LocalStackHost, configDir)
 		},
 	}
+}
+
+// azureSetupPort returns the port of a running container that serves Azure, else that of
+// the configured Azure emulator, or "" when there is neither.
+func azureSetupPort(ctx context.Context, cfg *env.Env, containers []config.ContainerConfig) string {
+	azureContainer := config.ContainerConfig{Type: config.EmulatorAzure, Port: config.DefaultPort}
+	configuredPort := ""
+	for _, c := range containers {
+		if c.Type == config.EmulatorAzure {
+			azureContainer, configuredPort = c, c.Port
+			break
+		}
+	}
+
+	rt, err := runtime.NewDockerRuntime(cfg.DockerHost)
+	if err != nil {
+		return configuredPort
+	}
+	// Setup does not need Docker, so an unresponsive daemon must not block it.
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	name, port, err := resolveRunningAzure(ctx, rt, azureContainer)
+	if err != nil || name == "" {
+		return configuredPort
+	}
+	return port
 }

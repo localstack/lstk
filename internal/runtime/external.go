@@ -6,6 +6,7 @@ import (
 	"io"
 	"time"
 
+	"github.com/localstack/lstk/internal/config"
 	"github.com/localstack/lstk/internal/output"
 )
 
@@ -47,6 +48,11 @@ func (r *externalRuntime) IsRunning(_ context.Context, containerID string) (bool
 // FindRunningByImage is never reached in practice: IsRunning(r.containerName)
 // always matches first in container.ResolveRunningContainerName.
 func (r *externalRuntime) FindRunningByImage(context.Context, []string, string) (*RunningContainer, error) {
+	return nil, nil
+}
+
+// FindRunningByType is never reached in practice, for the same reason.
+func (r *externalRuntime) FindRunningByType(context.Context, config.EmulatorType, string) (*RunningContainer, error) {
 	return nil, nil
 }
 

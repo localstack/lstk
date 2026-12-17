@@ -1009,7 +1009,7 @@ func selectContainersToStart(ctx context.Context, rt runtime.Runtime, sink outpu
 			return nil, nil, fmt.Errorf("failed to scan for running containers: %w", err)
 		}
 		if found != nil {
-			foundType := config.EmulatorTypeForImage(found.Image)
+			foundType := found.EmulatorType()
 			if foundType != "" && foundType != c.EmulatorType {
 				sink.Emit(output.ErrorEvent{
 					Title:   fmt.Sprintf("%s is running on port %s", foundType.DisplayName(), found.BoundPort),

@@ -244,7 +244,7 @@ func TestLoadLocal_EmulatorNotRunning_AutoStarts(t *testing.T) {
 	mockRT := runtime.NewMockRuntime(ctrl)
 	mockRT.EXPECT().IsHealthy(gomock.Any()).Return(nil)
 	mockRT.EXPECT().IsRunning(gomock.Any(), "localstack-aws").Return(false, nil)
-	mockRT.EXPECT().FindRunningByImage(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, nil)
+	mockRT.EXPECT().FindRunningByType(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, nil)
 
 	client := NewMockLocalLoadClient(ctrl)
 	client.EXPECT().ImportState(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
@@ -267,7 +267,7 @@ func TestLoadLocal_EmulatorNotRunning_NoStarter(t *testing.T) {
 	mockRT := runtime.NewMockRuntime(ctrl)
 	mockRT.EXPECT().IsHealthy(gomock.Any()).Return(nil)
 	mockRT.EXPECT().IsRunning(gomock.Any(), "localstack-aws").Return(false, nil)
-	mockRT.EXPECT().FindRunningByImage(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, nil)
+	mockRT.EXPECT().FindRunningByType(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, nil)
 
 	client := NewMockLocalLoadClient(ctrl)
 	src := writeSnapshotFile(t, "ZIP_DATA")
@@ -378,7 +378,7 @@ func TestLoadPod_EmulatorNotRunning_AutoStarts(t *testing.T) {
 	mockRT := runtime.NewMockRuntime(ctrl)
 	mockRT.EXPECT().IsHealthy(gomock.Any()).Return(nil)
 	mockRT.EXPECT().IsRunning(gomock.Any(), "localstack-aws").Return(false, nil)
-	mockRT.EXPECT().FindRunningByImage(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, nil)
+	mockRT.EXPECT().FindRunningByType(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, nil)
 
 	loader := NewMockPodLoader(ctrl)
 	loader.EXPECT().LoadPodSnapshot(gomock.Any(), gomock.Any(), "my-pod", 0, "tok", gomock.Any()).

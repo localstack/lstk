@@ -132,11 +132,12 @@ Examples:
 					return output.NewSilentError(fmt.Errorf("runtime not healthy: %w", err))
 				}
 
-				if err := requireRunningAWSEmulator(cmd.Context(), rt, sink, awsContainer, "terraform"); err != nil {
+				port, err := requireRunningAWSEmulator(cmd.Context(), rt, sink, awsContainer, "terraform")
+				if err != nil {
 					return err
 				}
 
-				host, _ := endpoint.ResolveHost(cmd.Context(), awsContainer.Port, cfg.LocalStackHost)
+				host, _ := endpoint.ResolveHost(cmd.Context(), port, cfg.LocalStackHost)
 				endpointURL = "http://" + host
 			}
 

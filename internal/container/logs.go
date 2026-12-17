@@ -56,7 +56,7 @@ func Logs(ctx context.Context, rt runtime.Runtime, sink output.Sink, containers 
 		return fmt.Errorf("checking %s running: %w", c.Name(), err)
 	}
 	if name == "" {
-		return HandleNoRunningContainer(sink, c)
+		return HandleNotRunningForLifecycle(ctx, rt, sink, c, containers, notRunningEvent(c))
 	}
 
 	emit := func(line string, level output.LogLevel) {

@@ -130,7 +130,7 @@ The system SHALL accept the lstk-specific `--account` flag in leading position (
 - **THEN** lstk resolves the account from the ambient `AWS_ACCESS_KEY_ID` (deactivating a real-looking `AKIA…`/`ASIA…` key so it never reaches LocalStack), falling back to `test` (default account `000000000000`)
 
 ### Requirement: Emulator gating for AWS-contacting commands
-The system SHALL require a running AWS emulator for SAM subcommands that contact AWS APIs and SHALL run a fixed set of offline subcommands without that requirement.
+The system SHALL require a running AWS emulator for SAM subcommands that contact AWS APIs and SHALL run a fixed set of offline subcommands without that requirement. A container started as Azure counts as running the AWS emulator, since current images run both; lstk does not check the image.
 
 When a global endpoint URL is resolved (via `--endpoint-url`, `LSTK_ENDPOINT_URL`, or `AWS_ENDPOINT_URL`), AWS-contacting subcommands SHALL skip Docker-based container discovery and instead verify that URL is reachable and is an AWS emulator via HTTP probing.
 
@@ -139,7 +139,7 @@ When a global endpoint URL is resolved (via `--endpoint-url`, `LSTK_ENDPOINT_URL
 - **THEN** lstk emits an actionable "LocalStack is not running" error (with a command to start it) and does not invoke `sam`
 
 #### Scenario: A different emulator is running
-- **WHEN** an AWS-contacting SAM command is run while a non-AWS emulator (e.g. Snowflake or Azure) is running but the AWS emulator is not
+- **WHEN** an AWS-contacting SAM command is run while a non-AWS emulator (e.g. Snowflake) is running but the AWS emulator is not
 - **THEN** lstk fails with an AWS-specific error naming the running emulator rather than a misleading generic "not running" message
 
 #### Scenario: Offline command without a running emulator

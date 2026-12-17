@@ -35,7 +35,7 @@ The command SHALL pass through the child process's standard input, standard outp
 
 ### Requirement: LocalStack must be running
 
-The command SHALL require a running LocalStack **AWS** emulator. By default it SHALL resolve the endpoint automatically using lstk's container discovery and host resolution, without requiring the user to specify a host or port. `lstk terraform` operates only against the AWS emulator; other emulator types (e.g. Snowflake, Azure) are not supported.
+The command SHALL require a running LocalStack **AWS** emulator. By default it SHALL resolve the endpoint automatically using lstk's container discovery and host resolution, without requiring the user to specify a host or port. `lstk terraform` operates only against the AWS emulator; other emulator types (e.g. Snowflake) are not supported. A container started as Azure counts as running the AWS emulator, since current images run both; lstk does not check the image.
 
 When a global endpoint URL is resolved (via `--endpoint-url`, `LSTK_ENDPOINT_URL`, or `AWS_ENDPOINT_URL` — see precedence below), the command SHALL skip Docker-based container discovery entirely and instead treat that URL as the emulator endpoint, verifying it is reachable and determining its emulator type via HTTP probing instead of container inspection. The AWS-only requirement still applies in this mode.
 
@@ -49,7 +49,7 @@ When a global endpoint URL is resolved (via `--endpoint-url`, `LSTK_ENDPOINT_URL
 
 #### Scenario: A non-AWS emulator is running
 
-- **WHEN** a user runs `lstk terraform plan` while a non-AWS LocalStack emulator (e.g. Snowflake or Azure) is running but the AWS emulator is not
+- **WHEN** a user runs `lstk terraform plan` while a non-AWS LocalStack emulator (e.g. Snowflake) is running but the AWS emulator is not
 - **THEN** the command fails with an error that specifically states `lstk terraform` requires the AWS emulator and identifies the running emulator type
 - **AND** the `terraform` binary is not invoked
 

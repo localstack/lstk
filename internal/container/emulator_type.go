@@ -3,6 +3,8 @@ package container
 import (
 	"context"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/localstack/lstk/internal/config"
 	"github.com/localstack/lstk/internal/output"
@@ -18,9 +20,10 @@ import (
 //   - Config already matches: no-op.
 //   - Config differs: switch the type in place via the surgical type-line rewrite
 //     (comments/formatting preserved), keeping the other block fields. A custom
-//     image is a hard error — it pins a specific product that cannot be
-//     reinterpreted under a different emulator type. A non-default tag or any
-//     volume mounts are kept with a warning, since they are often product-specific.
+//     image is a hard error unless it is known to run the requested type — it
+//     pins a specific product that cannot be reinterpreted under a different
+//     emulator type. A non-default tag or any volume mounts are kept with a
+//     warning, since they are often product-specific.
 //
 // Messages are emitted through sink; configPath is the friendly config path used
 // in those messages so a switch against a checked-in file is visible.
@@ -99,7 +102,7 @@ func ApplyEmulatorType(ctx context.Context, rt runtime.Runtime, sink output.Sink
 		location = "your config file"
 	}
 
-	if current.CustomImage != "" {
+	if current.CustomImage != "" && !slices.Contains(config.EmulatorTypesForImage(current.CustomImage), requested) {
 		sink.Emit(output.ErrorEvent{
 			Title:   fmt.Sprintf("Cannot switch emulator to %s while a custom image is set", requested.ShortName()),
 			Summary: "A custom image pins a specific product, so lstk would run the previous product's image under the new emulator type and health checks.",
@@ -139,20 +142,24 @@ func ApplyEmulatorType(ctx context.Context, rt runtime.Runtime, sink output.Sink
 	return newCfg.Containers, nil
 }
 
-// RejectImageOfOtherType fails when image is a known image of another emulator type.
+// RejectImageOfOtherType fails when image is a known image that cannot run the target type.
 // Unknown images pass.
 func RejectImageOfOtherType(sink output.Sink, image string, target config.EmulatorType) error {
-	imageType := config.EmulatorTypeForImage(image)
-	if imageType == "" || imageType == target {
+	imageTypes := config.EmulatorTypesForImage(image)
+	if len(imageTypes) == 0 || slices.Contains(imageTypes, target) {
 		return nil
 	}
+	names := make([]string, len(imageTypes))
+	actions := make([]output.ErrorAction, len(imageTypes))
+	for i, t := range imageTypes {
+		names[i] = t.ShortName()
+		actions[i] = output.ErrorAction{Label: fmt.Sprintf("Select the %s emulator:", t.ShortName()), Value: fmt.Sprintf("lstk --type %s --image %s", t, image)}
+	}
 	sink.Emit(output.ErrorEvent{
-		Title:   fmt.Sprintf("%s is a %s emulator image", image, imageType.ShortName()),
+		Title:   fmt.Sprintf("%s runs the %s emulator", image, strings.Join(names, " or ")),
 		Summary: fmt.Sprintf("The %s emulator is selected, so this image would run under the wrong emulator type.", target.ShortName()),
-		Actions: []output.ErrorAction{
-			{Label: "Select the matching emulator:", Value: fmt.Sprintf("lstk --type %s --image %s", imageType, image)},
-		},
-		Code: output.ErrUsageError,
+		Actions: actions,
+		Code:    output.ErrUsageError,
 	})
 	return output.NewSilentError(fmt.Errorf("image %s does not match the %s emulator", image, target))
 }
@@ -176,7 +183,7 @@ func rejectIfConflictingEmulatorRunning(ctx context.Context, rt runtime.Runtime,
 		return nil
 	}
 
-	foundType := config.EmulatorTypeForImage(found.Image)
+	foundType := found.EmulatorType()
 	if foundType == "" || foundType == requested {
 		return nil
 	}

@@ -30,7 +30,7 @@ func Status(ctx context.Context, rt runtime.Runtime, containers []config.Contain
 			return fmt.Errorf("checking %s running: %w", c.Name(), err)
 		}
 		if name == "" {
-			return HandleNoRunningContainer(sink, c)
+			return HandleNotRunningForLifecycle(ctx, rt, sink, c, containers, notRunningEvent(c))
 		}
 
 		// status makes direct HTTP calls to LocalStack, so it needs the actual host port.
@@ -156,11 +156,7 @@ func StatusJSON(ctx context.Context, rt runtime.Runtime, containers []config.Con
 			return fmt.Errorf("checking %s running: %w", c.Name(), err)
 		}
 		if name == "" {
-			sink.Emit(output.ErrorEvent{
-				Title: fmt.Sprintf("%s is not running", c.DisplayName()),
-				Code:  output.ErrEmulatorNotRunning,
-			})
-			return output.NewSilentError(fmt.Errorf("%s is not running", c.Name()))
+			return HandleNotRunningForLifecycle(ctx, rt, sink, c, containers, notRunningJSONEvent(c))
 		}
 
 		port := c.Port

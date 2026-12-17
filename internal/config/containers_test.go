@@ -138,6 +138,20 @@ func TestAzureEmulatorResolvesStartMetadata(t *testing.T) {
 	assert.Equal(t, "4566/tcp", containerPort)
 }
 
+func TestEmulatorTypesForImage(t *testing.T) {
+	tests := map[string][]EmulatorType{
+		"localstack/localstack-pro:dev":       {EmulatorAWS, EmulatorAzure},
+		"localstack/localstack":               {EmulatorAWS, EmulatorAzure},
+		"localstack/localstack-azure:latest":  {EmulatorAzure},
+		"localstack/snowflake:latest":         {EmulatorSnowflake},
+		"localstack/snowflake-next":           {EmulatorSnowflake},
+		"my-registry.internal/localstack:dev": nil,
+	}
+	for image, want := range tests {
+		assert.Equal(t, want, EmulatorTypesForImage(image), image)
+	}
+}
+
 func TestEmulatorTypeForImage_Azure(t *testing.T) {
 	assert.Equal(t, EmulatorAzure, EmulatorTypeForImage("localstack/localstack-azure:latest"))
 }

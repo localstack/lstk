@@ -25,15 +25,15 @@ import (
 // running it emits an actionable error through the sink — an AWS-specific
 // message naming the other emulator when a non-AWS one is up, otherwise the
 // generic "not running" error — and returns a silent error. cmdLabel is the
-// lstk command name used in the message (e.g. "terraform"/"cdk"). It returns nil
-// when the AWS emulator is running.
-func requireRunningAWSEmulator(ctx context.Context, rt runtime.Runtime, sink output.Sink, awsContainer config.ContainerConfig, cmdLabel string) error {
-	runningName, err := container.ResolveRunningContainerName(ctx, rt, awsContainer)
+// lstk command name used in the message (e.g. "terraform"/"cdk"). It returns the
+// host port to use when a container that serves AWS is running.
+func requireRunningAWSEmulator(ctx context.Context, rt runtime.Runtime, sink output.Sink, awsContainer config.ContainerConfig, cmdLabel string) (port string, err error) {
+	runningName, port, err := container.ResolveRunningServing(ctx, rt, awsContainer)
 	if err != nil {
-		return fmt.Errorf("checking emulator status: %w", err)
+		return "", fmt.Errorf("checking emulator status: %w", err)
 	}
 	if runningName != "" {
-		return nil
+		return port, nil
 	}
 	// These commands only work with the AWS emulator. If a different emulator
 	// is running, say so specifically rather than reporting a misleading
@@ -45,13 +45,13 @@ func requireRunningAWSEmulator(ctx context.Context, rt runtime.Runtime, sink out
 				{Label: "Start the AWS emulator:", Value: "lstk"},
 			},
 		})
-		return output.NewSilentError(fmt.Errorf("lstk %s requires the AWS emulator, but the %s is running", cmdLabel, other))
+		return "", output.NewSilentError(fmt.Errorf("lstk %s requires the AWS emulator, but the %s is running", cmdLabel, other))
 	}
-	return container.HandleNoRunningContainer(sink, awsContainer)
+	return "", container.HandleNoRunningContainer(sink, awsContainer)
 }
 
 // runningNonAWSEmulator returns the display name of a running non-AWS emulator
-// (e.g. Snowflake or Azure), or "" if none is running. The IaC proxy commands
+// (e.g. Snowflake), or "" if none is running. The IaC proxy commands
 // support only the AWS emulator, so this lets them give a specific error when a
 // different emulator is running instead of a misleading "AWS not running".
 func runningNonAWSEmulator(ctx context.Context, rt runtime.Runtime) string {

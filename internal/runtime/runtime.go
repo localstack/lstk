@@ -63,6 +63,17 @@ type RunningContainer struct {
 	Name      string
 	Image     string // full image with tag, e.g. "localstack/localstack-pro:3.5.0"
 	BoundPort string // host port bound to the queried container port
+	// LabeledType is the type lstk started the container as; empty when lstk did not
+	// start it, or an lstk version without the label did.
+	LabeledType config.EmulatorType
+}
+
+// EmulatorType returns the labeled type, else the one the image name suggests ("" when unknown).
+func (c RunningContainer) EmulatorType() config.EmulatorType {
+	if c.LabeledType != "" {
+		return c.LabeledType
+	}
+	return config.EmulatorTypeForImage(c.Image)
 }
 
 // ContainerBrief describes an existing container for pre-start checks, so
@@ -120,6 +131,8 @@ type Runtime interface {
 	// GetBoundPort returns the host port bound to the given container port (e.g. "4566/tcp").
 	GetBoundPort(ctx context.Context, containerName string, containerPort string) (string, error)
 	FindRunningByImage(ctx context.Context, imageRepos []string, containerPort string) (*RunningContainer, error)
+	// FindRunningByType is FindRunningByImage over all known images, skipping containers of other emulator types.
+	FindRunningByType(ctx context.Context, emulatorType config.EmulatorType, containerPort string) (*RunningContainer, error)
 	SocketPath() string
 	// Flavor identifies the runtime backing the daemon connection (one of the
 	// Flavor* constants, e.g. FlavorRancherDesktop) so callers can tailor

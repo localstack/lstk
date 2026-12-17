@@ -28,11 +28,7 @@ func Stop(ctx context.Context, rt runtime.Runtime, sink output.Sink, containers 
 			return err
 		}
 		if name == "" {
-			sink.Emit(output.ErrorEvent{
-				Title: fmt.Sprintf("%s is not running", c.DisplayName()),
-				Code:  output.ErrEmulatorNotRunning,
-			})
-			return output.NewSilentError(fmt.Errorf("%s is not running", c.Name()))
+			return HandleNotRunningForLifecycle(ctx, rt, sink, c, containers, notRunningJSONEvent(c))
 		}
 
 		// Fetch localstack info before stopping so it can be included in telemetry.
