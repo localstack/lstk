@@ -1,0 +1,12 @@
+Snapshots created by internal/snap. UPDATE_SNAPS=true go test rewrites
+this file.
+
+[TestAzStartInterceptionReportsMissingLicense_1]
+Error: The Azure emulator is not part of your LocalStack license.
+  ==> Check your licenses: https://app.localstack.cloud
+---
+
+[TestSetupAzureReportsMissingLicense_1]
+Error: The Azure emulator is not part of your LocalStack license.
+  ==> Check your licenses: https://app.localstack.cloud
+---

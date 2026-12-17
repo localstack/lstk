@@ -28,6 +28,9 @@ func StartInterception(ctx context.Context, sink output.Sink, endpointURL string
 	if err := IsHealthy(ctx, endpointURL); err != nil {
 		return fmt.Errorf("LocalStack Azure emulator not reachable at %s — run 'lstk' to start it before running 'lstk az start-interception': %w", endpointURL, err)
 	}
+	if err := checkMetadataEndpoint(ctx, sink, endpointURL); err != nil {
+		return err
+	}
 
 	// nil azEnv -> az uses the user's global ~/.azure, which is the whole point of interception.
 	if err := registerLocalStackCloud(ctx, sink, nil, endpointURL, false); err != nil {
