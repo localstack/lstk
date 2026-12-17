@@ -240,6 +240,7 @@ func TestLogs_EmulatorNotRunning_ReturnsSilentError(t *testing.T) {
 	mockRT.EXPECT().
 		FindRunningByType(gomock.Any(), config.EmulatorAWS, "4566/tcp").
 		Return(nil, nil)
+	mockRT.EXPECT().FindRunningByType(gomock.Any(), config.EmulatorAzure, "4566/tcp").Return(nil, nil)
 
 	sink := &captureSink{}
 	containers := []config.ContainerConfig{{Type: config.EmulatorAWS}}

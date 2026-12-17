@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -101,4 +102,138 @@ func TestResolveRunningServing_SnowflakeHasNoFallback(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Empty(t, name)
+}
+
+// Lifecycle commands match the exact type, but must not claim nothing serves the type when a
+// container started as the other of AWS and Azure does.
+func TestLifecycleCommandsNameAContainerStartedAsTheOtherType(t *testing.T) {
+	commands := map[string]func(runtime.Runtime, output.Sink, []config.ContainerConfig) error{
+		"stop": func(rt runtime.Runtime, sink output.Sink, cs []config.ContainerConfig) error {
+			return Stop(context.Background(), rt, sink, cs, StopOptions{})
+		},
+		"status": func(rt runtime.Runtime, sink output.Sink, cs []config.ContainerConfig) error {
+			return Status(context.Background(), rt, cs, "", nil, sink, false)
+		},
+		"status --json": func(rt runtime.Runtime, sink output.Sink, cs []config.ContainerConfig) error {
+			return StatusJSON(context.Background(), rt, cs, "", nil, sink, false)
+		},
+		"logs": func(rt runtime.Runtime, sink output.Sink, cs []config.ContainerConfig) error {
+			return Logs(context.Background(), rt, sink, cs, false, "all", false)
+		},
+	}
+	// The plain "not running" message of status and logs suggests starting LocalStack.
+	suggestsStart := map[string]bool{"status": true, "logs": true}
+
+	aws := config.ContainerConfig{Type: config.EmulatorAWS, Port: "4566"}
+	azure := config.ContainerConfig{Type: config.EmulatorAzure, Port: "4566"}
+	tests := []struct {
+		name       string
+		configured []config.ContainerConfig
+		running    config.EmulatorType
+		found      *runtime.RunningContainer
+		summary    string // empty when the plain "not running" message is expected
+	}{
+		{
+			name:       "AWS config, started as Azure",
+			configured: []config.ContainerConfig{aws},
+			running:    config.EmulatorAzure,
+			found:      &runtime.RunningContainer{Name: "localstack-azure", BoundPort: "4571", LabeledType: config.EmulatorAzure},
+			summary:    "lstk sends AWS requests to localstack-azure on port 4571, which was started as the LocalStack Azure Emulator. Run lstk with the config it was started with, or stop it.",
+		},
+		{
+			name:       "Azure config, started as AWS",
+			configured: []config.ContainerConfig{azure},
+			running:    config.EmulatorAWS,
+			found:      &runtime.RunningContainer{Name: "localstack-aws", BoundPort: "4571", LabeledType: config.EmulatorAWS},
+			summary:    "lstk sends Azure requests to localstack-aws on port 4571, which was started as the LocalStack AWS Emulator. Run lstk with the config it was started with, or stop it.",
+		},
+		{
+			// Started without lstk, or by an lstk that did not label containers: no config to point at.
+			name:       "Azure config, container without the label",
+			configured: []config.ContainerConfig{azure},
+			running:    config.EmulatorAWS,
+			found:      &runtime.RunningContainer{Name: "localstack-main", BoundPort: "4566", Image: "localstack/localstack-pro:latest"},
+			summary:    "lstk sends Azure requests to localstack-main on port 4566, which lstk did not start as the LocalStack Azure Emulator.",
+		},
+		{
+			name:       "AWS config, nothing running",
+			configured: []config.ContainerConfig{aws},
+			running:    config.EmulatorAzure,
+		},
+	}
+	for _, tt := range tests {
+		for cmdName, run := range commands {
+			t.Run(tt.name+"/"+cmdName, func(t *testing.T) {
+				c := tt.configured[0]
+				mockRT := runtime.NewMockRuntime(gomock.NewController(t))
+				mockRT.EXPECT().IsHealthy(gomock.Any()).Return(nil)
+				mockRT.EXPECT().IsRunning(gomock.Any(), c.Name()).Return(false, nil)
+				mockRT.EXPECT().FindRunningByType(gomock.Any(), c.Type, "4566/tcp").Return(nil, nil)
+				mockRT.EXPECT().FindRunningByType(gomock.Any(), tt.running, "4566/tcp").Return(tt.found, nil)
+
+				var buf bytes.Buffer
+				err := run(mockRT, output.NewPlainSink(&buf), tt.configured)
+
+				require.Error(t, err)
+				assert.True(t, output.IsSilent(err))
+				out := buf.String()
+				assert.Contains(t, out, c.DisplayName()+" is not running")
+				if tt.summary != "" {
+					assert.Contains(t, out, tt.summary)
+					assert.Contains(t, out, "Stop it: docker stop "+tt.found.Name)
+					assert.NotContains(t, out, "Start LocalStack")
+				} else {
+					assert.NotContains(t, out, "docker stop")
+					assert.Equal(t, suggestsStart[cmdName], strings.Contains(out, "Start LocalStack"))
+				}
+			})
+		}
+	}
+}
+
+// With both emulators configured, a container of the other type came from this config, so the
+// hint to use another config would mislead.
+func TestLifecycleCommandsKeepThePlainMessageWhenTheOtherTypeIsConfigured(t *testing.T) {
+	configured := []config.ContainerConfig{
+		{Type: config.EmulatorAWS, Port: "4566"},
+		{Type: config.EmulatorAzure, Port: "4567"},
+	}
+	mockRT := runtime.NewMockRuntime(gomock.NewController(t))
+	mockRT.EXPECT().IsHealthy(gomock.Any()).Return(nil)
+	mockRT.EXPECT().IsRunning(gomock.Any(), "localstack-aws").Return(false, nil)
+	mockRT.EXPECT().FindRunningByType(gomock.Any(), config.EmulatorAWS, "4566/tcp").Return(nil, nil)
+	mockRT.EXPECT().FindRunningByType(gomock.Any(), config.EmulatorAzure, "4566/tcp").
+		Return(&runtime.RunningContainer{Name: "localstack-azure", BoundPort: "4567", LabeledType: config.EmulatorAzure}, nil).AnyTimes()
+
+	var buf bytes.Buffer
+	err := Status(context.Background(), mockRT, configured, "", nil, output.NewPlainSink(&buf), false)
+
+	require.Error(t, err)
+	assert.Contains(t, buf.String(), "LocalStack AWS Emulator is not running")
+	assert.NotContains(t, buf.String(), "docker stop")
+	assert.Contains(t, buf.String(), "Start LocalStack")
+}
+
+func TestLifecycleCommandsKeepTheJSONErrorCodeForAContainerStartedAsTheOtherType(t *testing.T) {
+	c := config.ContainerConfig{Type: config.EmulatorAWS, Port: "4566"}
+	mockRT := runtime.NewMockRuntime(gomock.NewController(t))
+	mockRT.EXPECT().IsHealthy(gomock.Any()).Return(nil)
+	mockRT.EXPECT().IsRunning(gomock.Any(), c.Name()).Return(false, nil)
+	mockRT.EXPECT().FindRunningByType(gomock.Any(), config.EmulatorAWS, "4566/tcp").Return(nil, nil)
+	mockRT.EXPECT().FindRunningByType(gomock.Any(), config.EmulatorAzure, "4566/tcp").
+		Return(&runtime.RunningContainer{Name: "localstack-azure", BoundPort: "4566", LabeledType: config.EmulatorAzure}, nil)
+
+	var got []output.ErrorEvent
+	sink := output.SinkFunc(func(e output.Event) {
+		if ev, ok := e.(output.ErrorEvent); ok {
+			got = append(got, ev)
+		}
+	})
+	err := StatusJSON(context.Background(), mockRT, []config.ContainerConfig{c}, "", nil, sink, false)
+
+	require.Error(t, err)
+	require.Len(t, got, 1)
+	assert.Equal(t, output.ErrEmulatorNotRunning, got[0].Code)
+	require.Len(t, got[0].Actions, 1)
+	assert.Equal(t, "Stop it:", got[0].Actions[0].Label, "a stable action id for scripts")
 }

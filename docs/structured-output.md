@@ -222,7 +222,7 @@ The shapes below are real — they match what the code actually produces, not a 
   "error": null
 }
 ```
-Codes: `RUNTIME_UNAVAILABLE`, `EMULATOR_NOT_RUNNING` (today, `stop` fails fast on the first configured emulator found not running, matching plain-text behavior), `CONFIG_INVALID`, `CONFIG_NOT_FOUND` (bad or missing `--config` path).
+Codes: `RUNTIME_UNAVAILABLE`, `EMULATOR_NOT_RUNNING` (today, `stop` fails fast on the first configured emulator found not running, matching plain-text behavior; when a container started as the other of AWS and Azure takes its requests, the error names it in `details.summary` and has a `docker stop` action), `CONFIG_INVALID`, `CONFIG_NOT_FOUND` (bad or missing `--config` path).
 
 **`lstk reset`** — confirmation of what was reset (AWS-only today).
 ```json
@@ -292,7 +292,7 @@ Codes: `NETWORK_ERROR` (GitHub API unreachable), `UPDATE_EXTERNALLY_MANAGED` (th
 ```
 Codes: `RUNTIME_UNAVAILABLE`, `AUTH_REQUIRED`, `LICENSE_INVALID` (bad/expired/rejected token), `LICENSE_NOT_COVERED` (valid token, plan doesn't include the requested emulator), `IMAGE_PULL_FAILED`, `EMULATOR_START_FAILED` (crash, timeout waiting for health, or a `startup_error` the emulator reports in its health response: its code is in `message`, its recovery steps in `details.summary`), `EMULATOR_WRONG_TYPE` (a different emulator type is already running on the configured port), `PORT_CONFLICT`, `CONFIG_INVALID` (more than one `[[containers]]` block enabled).
 
-**`lstk status`** — one entry per configured emulator. Stops at the first not-running emulator and returns `EMULATOR_NOT_RUNNING`, same as plain text and same as `stop`/`reset`. Deployed resources (AWS only) are left out by default, matching plain text, and are not fetched at all, which keeps the command fast for a caller that polls it. `--resources` adds `resourceSummary`/`resources` (shown below). `--no-resources` is still accepted for callers that pass it, and is the same as the default.
+**`lstk status`** — one entry per configured emulator. Stops at the first not-running emulator and returns `EMULATOR_NOT_RUNNING`, same as plain text and same as `stop`/`reset`. When a container started as the other of AWS and Azure takes its requests, the error names it in `details.summary` and has a `docker stop` action. Deployed resources (AWS only) are left out by default, matching plain text, and are not fetched at all, which keeps the command fast for a caller that polls it. `--resources` adds `resourceSummary`/`resources` (shown below). `--no-resources` is still accepted for callers that pass it, and is the same as the default.
 ```json
 {
   "schemaVersion": 1,

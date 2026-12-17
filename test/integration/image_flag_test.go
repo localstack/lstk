@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/localstack/lstk/test/integration/env"
@@ -179,16 +180,22 @@ func TestUnifiedImageStartedAsAzureIsNotMistakenForAWS(t *testing.T) {
 		assert.Contains(t, stdout, "LocalStack Azure Emulator is running on port 4566")
 	})
 
-	t.Run("stop from an AWS config leaves it running", func(t *testing.T) {
-		configFile := writeTestConfig(t, "[[containers]]\ntype = \"aws\"\nport = \"4566\"\n")
-		stdout, _, err := runLstk(t, ctx, t.TempDir(), e, "--config", configFile, "--non-interactive", "stop")
+	for _, args := range [][]string{{"stop"}, {"restart"}, {"status"}, {"logs"}, {"status", "--json"}} {
+		t.Run(strings.Join(args, " ")+" from an AWS config names it and leaves it running", func(t *testing.T) {
+			configFile := writeTestConfig(t, "[[containers]]\ntype = \"aws\"\nport = \"4566\"\n")
+			stdout, stderr, err := runLstk(t, ctx, t.TempDir(), e, append([]string{"--config", configFile, "--non-interactive"}, args...)...)
 
-		require.Error(t, err)
-		assert.Contains(t, stdout, "LocalStack AWS Emulator is not running")
-		inspect, err := dockerClient.ContainerInspect(ctx, name, client.ContainerInspectOptions{})
-		require.NoError(t, err)
-		assert.True(t, inspect.Container.State.Running)
-	})
+			require.Error(t, err)
+			out := stdout + stderr
+			assert.Contains(t, out, "LocalStack AWS Emulator is not running")
+			assert.Contains(t, out, "lstk sends AWS requests to "+name+" on port 4566, which was started as the LocalStack Azure Emulator.")
+			assert.Contains(t, out, "docker stop "+name)
+			assert.NotContains(t, out, "Start LocalStack")
+			inspect, err := dockerClient.ContainerInspect(ctx, name, client.ContainerInspectOptions{})
+			require.NoError(t, err)
+			assert.True(t, inspect.Container.State.Running)
+		})
+	}
 
 	t.Run("stop from an Azure config finds it", func(t *testing.T) {
 		configFile := writeTestConfig(t, content)

@@ -70,7 +70,16 @@ func ResolveRunningServing(ctx context.Context, rt runtime.Runtime, c config.Con
 	if err != nil || name != "" {
 		return name, c.Port, err
 	}
+	found, err := findStartedAsOtherType(ctx, rt, c)
+	if err != nil || found == nil {
+		return "", "", err
+	}
+	return found.Name, found.BoundPort, nil
+}
 
+// findStartedAsOtherType returns a running container started as the other of AWS and Azure
+// that publishes c's container port, or nil. Callers have already found none of c's own type.
+func findStartedAsOtherType(ctx context.Context, rt runtime.Runtime, c config.ContainerConfig) (*runtime.RunningContainer, error) {
 	var other config.EmulatorType
 	switch c.Type {
 	case config.EmulatorAWS:
@@ -78,21 +87,54 @@ func ResolveRunningServing(ctx context.Context, rt runtime.Runtime, c config.Con
 	case config.EmulatorAzure:
 		other = config.EmulatorAWS
 	default:
-		return "", "", nil
+		return nil, nil
 	}
 
 	containerPort, err := c.ContainerPort()
 	if err != nil {
-		return "", "", err
+		return nil, err
 	}
 	found, err := rt.FindRunningByType(ctx, other, containerPort)
 	if err != nil {
-		return "", "", fmt.Errorf("failed to scan for running containers: %w", err)
+		return nil, fmt.Errorf("failed to scan for running containers: %w", err)
 	}
-	if found == nil {
-		return "", "", nil
+	return found, nil
+}
+
+// HandleNotRunningForLifecycle reports that no container of c's type runs, for commands that
+// act on the container itself (stop, status, logs, restart) and so need its exact type.
+// configured is the config in use. If request commands for c's type go to a container started
+// as the other of AWS and Azure instead, it names that container rather than suggesting a
+// start the occupied port would refuse; otherwise it emits fallback.
+func HandleNotRunningForLifecycle(ctx context.Context, rt runtime.Runtime, sink output.Sink, c config.ContainerConfig, configured []config.ContainerConfig, fallback output.ErrorEvent) error {
+	event := fallback
+	if other, err := findStartedAsOtherType(ctx, rt, c); err == nil && other != nil && !configuresType(configured, other.EmulatorType()) {
+		// "Sends requests to" rather than "serves": lstk does not check that the image runs both.
+		summary := fmt.Sprintf("lstk sends %s requests to %s on port %s, which was started as the %s. Run lstk with the config it was started with, or stop it.",
+			c.Type.ShortName(), other.Name, other.BoundPort, other.LabeledType.DisplayName())
+		if other.LabeledType == "" {
+			// Started outside lstk, or by an lstk that did not label containers: no config to name.
+			summary = fmt.Sprintf("lstk sends %s requests to %s on port %s, which lstk did not start as the %s.",
+				c.Type.ShortName(), other.Name, other.BoundPort, c.Type.DisplayName())
+		}
+		event = output.ErrorEvent{
+			Title:   fallback.Title,
+			Summary: summary,
+			Actions: []output.ErrorAction{{Label: "Stop it:", Value: "docker stop " + other.Name}},
+			Code:    fallback.Code,
+		}
 	}
-	return found.Name, found.BoundPort, nil
+	sink.Emit(event)
+	return output.NewSilentError(fmt.Errorf("%s is not running", c.Name()))
+}
+
+func configuresType(containers []config.ContainerConfig, t config.EmulatorType) bool {
+	for _, c := range containers {
+		if c.Type == t {
+			return true
+		}
+	}
+	return false
 }
 
 // HandleNoRunningContainer emits the standard "not running" error for c
@@ -101,12 +143,25 @@ func ResolveRunningServing(ctx context.Context, rt runtime.Runtime, c config.Con
 // resolved ResolveRunningContainerName to "" should use this instead of
 // duplicating the ErrorEvent/Actions boilerplate.
 func HandleNoRunningContainer(sink output.Sink, c config.ContainerConfig) error {
-	sink.Emit(output.ErrorEvent{
+	sink.Emit(notRunningEvent(c))
+	return output.NewSilentError(fmt.Errorf("%s is not running", c.Name()))
+}
+
+// notRunningJSONEvent is the "not running" error of stop and status --json: it carries an
+// error code and no start suggestion.
+func notRunningJSONEvent(c config.ContainerConfig) output.ErrorEvent {
+	return output.ErrorEvent{
+		Title: fmt.Sprintf("%s is not running", c.DisplayName()),
+		Code:  output.ErrEmulatorNotRunning,
+	}
+}
+
+func notRunningEvent(c config.ContainerConfig) output.ErrorEvent {
+	return output.ErrorEvent{
 		Title: fmt.Sprintf("%s is not running", c.DisplayName()),
 		Actions: []output.ErrorAction{
 			{Label: "Start LocalStack:", Value: "lstk"},
 			{Label: "See help:", Value: "lstk -h"},
 		},
-	})
-	return output.NewSilentError(fmt.Errorf("%s is not running", c.Name()))
+	}
 }
