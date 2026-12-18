@@ -18,7 +18,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/hashicorp/hcl/v2 v2.26.0
 	github.com/moby/moby/api v1.57.1
-	github.com/moby/moby/client v0.6.3
+	github.com/moby/moby/client v0.6.4
 	github.com/muesli/cancelreader v0.2.2
 	github.com/muesli/termenv v0.16.0
 	github.com/pelletier/go-toml/v2 v2.4.3
