@@ -188,12 +188,13 @@ func rejectIfConflictingEmulatorRunning(ctx context.Context, rt runtime.Runtime,
 		return nil
 	}
 
+	foundName := runningDisplayName(ctx, rt, found.Name, foundType)
 	sink.Emit(output.ErrorEvent{
-		Title:   fmt.Sprintf("%s is running on port %s", foundType.DisplayName(), found.BoundPort),
+		Title:   fmt.Sprintf("%s is running on port %s", foundName, found.BoundPort),
 		Summary: fmt.Sprintf("Switching to the %s was skipped — only one emulator can run on a port at a time, and your config was not changed.", requested.ShortName()),
 		Actions: []output.ErrorAction{
 			{Label: "Stop the running emulator, then retry:", Value: fmt.Sprintf("docker stop %s", found.Name)},
 		},
 	})
-	return output.NewSilentError(fmt.Errorf("%s is already running on port %s", foundType.DisplayName(), found.BoundPort))
+	return output.NewSilentError(fmt.Errorf("%s is already running on port %s", foundName, found.BoundPort))
 }

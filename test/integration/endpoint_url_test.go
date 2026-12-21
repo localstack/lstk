@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/localstack/lstk/internal/snap"
@@ -531,4 +532,224 @@ func TestAWSCommandDisablesMultiRegionAccessPoints(t *testing.T) {
 			assert.Contains(t, stdout, "AWS_S3_DISABLE_MULTIREGION_ACCESS_POINTS=true")
 		})
 	}
+}
+
+// fusionServices is an abridged copy of the services a Fusion emulator
+// (2026.12.0) lists in /_localstack/health: AWS keys, Azure resource
+// providers, and services of further emulators.
+func fusionServices() map[string]string {
+	return map[string]string{
+		"s3":                  "available",
+		"sqs":                 "available",
+		"lambda":              "available",
+		"Microsoft.Resources": "available",
+		"Microsoft.Storage":   "available",
+		"gcp-storage":         "available",
+		"stripe-app-emulator": "available",
+	}
+}
+
+// fakeEmulatorServer answers /_localstack/health with health and
+// /_localstack/resources with an empty listing, and records the path of every
+// other request (answered with a JSON 404), so a test can tell a command got
+// past the endpoint type check by the requests it went on to make.
+func fakeEmulatorServer(t *testing.T, health map[string]any) (*httptest.Server, func() []string) {
+	t.Helper()
+	var mu sync.Mutex
+	var paths []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/_localstack/health":
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(health)
+		case "/_localstack/resources":
+			w.Header().Set("Content-Type", "application/x-ndjson")
+		default:
+			mu.Lock()
+			paths = append(paths, r.URL.Path)
+			mu.Unlock()
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"message": "Not Found"}`))
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv, func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]string(nil), paths...)
+	}
+}
+
+func fusionHealthServer(t *testing.T) (*httptest.Server, func() []string) {
+	t.Helper()
+	return fakeEmulatorServer(t, map[string]any{"version": "2026.12.0", "edition": "pro", "services": fusionServices()})
+}
+
+// fusionWithSnowflakeHealthServer is a Fusion emulator that also lists
+// snowflake, which must not turn it into the Snowflake emulator.
+func fusionWithSnowflakeHealthServer(t *testing.T) (*httptest.Server, func() []string) {
+	t.Helper()
+	services := fusionServices()
+	services["snowflake"] = "available"
+	return fakeEmulatorServer(t, map[string]any{"version": "2026.12.0", "edition": "pro", "services": services})
+}
+
+// snowflake2026HealthServer is the Snowflake image's real health payload: the
+// same 2026.12 version as Fusion, so the version cannot identify Fusion.
+func snowflake2026HealthServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	srv, _ := fakeEmulatorServer(t, map[string]any{
+		"version":  "2026.12.0+cf1805e",
+		"edition":  "pro",
+		"services": map[string]string{"snowflake": "available"},
+	})
+	return srv
+}
+
+// awsWithoutResourcesHealthServer lists an Azure provider but not
+// Microsoft.Resources, so it is not Fusion.
+func awsWithoutResourcesHealthServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	srv, _ := fakeEmulatorServer(t, map[string]any{
+		"version":  "2026.12.0",
+		"services": map[string]string{"s3": "available", "sqs": "available", "Microsoft.Storage": "available"},
+	})
+	return srv
+}
+
+func fakeProxyToolsEnv(t *testing.T) env.Environ {
+	t.Helper()
+	fakeDir := t.TempDir()
+	installFakeTool(t, fakeDir, "aws", fakeToolConfig{Stdout: []string{"ARGS:{args}"}})
+	installFakeTool(t, fakeDir, "terraform", fakeToolConfig{
+		Cases:  []fakeToolCase{{Args: []string{"providers", "schema"}, Stdout: []string{awsSchemaJSON}}},
+		Stdout: []string{"ARGS:{args}"},
+	})
+	installFakeTool(t, fakeDir, "sam", fakeToolConfig{
+		Cases:  []fakeToolCase{{Args: []string{"--version"}, Stdout: []string{"SAM CLI, version 1.140.0"}}},
+		Stdout: []string{"ARGS:{args}"},
+	})
+	installFakeTool(t, fakeDir, "az", fakeToolConfig{Stdout: []string{"ARGS:{args}"}})
+	e := env.With(env.DisableEvents, "1").With("PATH", fakeDir).WithHome(t.TempDir())
+	return append(e, unreachableDockerHost)
+}
+
+var wrongTypeErrorRE = regexp.MustCompile(`(?m)(requires the (AWS|Azure) emulator|is only supported for the AWS emulator|is only available for the AWS emulator)`)
+
+func TestAzRunsAgainstFusionEndpoint(t *testing.T) {
+	t.Parallel()
+	srv, _ := fusionHealthServer(t)
+
+	stdout, stderr, err := runLstk(t, testContext(t), t.TempDir(), fakeProxyToolsEnv(t),
+		"--endpoint-url", srv.URL, "--config", azureConfigWithSetupMarker(t), "--non-interactive", "az", "group", "list")
+	require.NoError(t, err, "stdout: %s\nstderr: %s", stdout, stderr)
+	assert.NotRegexp(t, wrongTypeErrorRE, stdout+stderr)
+	assert.Contains(t, stdout, "ARGS:group list")
+}
+
+func TestAWSFamilyCommandsRunAgainstFusionEndpointListingSnowflake(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		args []string
+		// wantArgs matches the wrapped tool's echo; empty for commands that call
+		// the emulator API themselves, which must instead reach a non-health route.
+		wantArgs string
+	}{
+		{"aws", []string{"aws", "s3", "ls"}, `(?m)^ARGS:.*\bs3 ls$`},
+		{"terraform", []string{"terraform", "plan"}, `(?m)^ARGS:plan\b`},
+		{"sam", []string{"sam", "deploy"}, `(?m)^ARGS:deploy\b`},
+		{"reset", []string{"reset", "--force"}, ""},
+		{"inspect", []string{"inspect", "enable"}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, requested := fusionWithSnowflakeHealthServer(t)
+
+			args := append([]string{"--endpoint-url", srv.URL, "--non-interactive"}, tc.args...)
+			stdout, stderr, _ := runLstk(t, testContext(t), t.TempDir(), fakeProxyToolsEnv(t), args...)
+			assert.NotRegexp(t, wrongTypeErrorRE, stdout+stderr)
+			if tc.wantArgs != "" {
+				assert.Regexp(t, tc.wantArgs, stdout)
+			} else {
+				assert.NotEmpty(t, requested(), "the command never called the emulator API; stdout: %s", stdout)
+			}
+		})
+	}
+}
+
+func TestStatusNamesFusionEndpointWithoutProduct(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		server func(*testing.T) (*httptest.Server, func() []string)
+	}{
+		{"fusion", fusionHealthServer},
+		{"fusion listing snowflake", fusionWithSnowflakeHealthServer},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv, _ := tc.server(t)
+			e := append(env.With(env.DisableEvents, "1").WithHome(t.TempDir()), unreachableDockerHost)
+
+			stdout, stderr, err := runLstk(t, testContext(t), t.TempDir(), e, "--endpoint-url", srv.URL, "status")
+			require.NoError(t, err, "stderr: %s", stderr)
+			assert.Regexp(t, `(?m)^\S+ LocalStack Emulator is running$`, stdout)
+			assert.Contains(t, stdout, "Version: 2026.12.0")
+		})
+	}
+}
+
+func TestStatusJSONKeepsAWSTypeForFusionEndpoint(t *testing.T) {
+	t.Parallel()
+	srv, _ := fusionHealthServer(t)
+	e := append(env.With(env.DisableEvents, "1").WithHome(t.TempDir()), unreachableDockerHost)
+
+	stdout, stderr, err := runLstk(t, testContext(t), t.TempDir(), e, "--endpoint-url", srv.URL, "status", "--json")
+	require.NoError(t, err, "stderr: %s", stderr)
+
+	var envelope struct {
+		Data struct {
+			Emulators []struct {
+				Type string `json:"type"`
+			} `json:"emulators"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(stdout), &envelope), stdout)
+	require.Len(t, envelope.Data.Emulators, 1)
+	assert.Equal(t, "aws", envelope.Data.Emulators[0].Type)
+}
+
+// Endpoints that are not Fusion keep today's classification and errors.
+func TestEndpointTypeChecksStillApplyWithoutFusion(t *testing.T) {
+	t.Parallel()
+	snowflake := snowflake2026HealthServer(t)
+	partialAzure := awsWithoutResourcesHealthServer(t)
+
+	for _, tc := range []struct {
+		name     string
+		endpoint string
+		args     []string
+		want     string
+	}{
+		{"aws against snowflake 2026.12", snowflake.URL, []string{"aws", "s3", "ls"}, "lstk aws requires the AWS emulator, but the endpoint at %s is a LocalStack Snowflake Emulator"},
+		{"az without Microsoft.Resources", partialAzure.URL, []string{"--config", azureConfigWithSetupMarker(t), "az", "group", "list"}, "lstk az requires the Azure emulator, but the endpoint at %s is a LocalStack AWS Emulator"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			args := append([]string{"--endpoint-url", tc.endpoint, "--non-interactive"}, tc.args...)
+			stdout, stderr, err := runLstk(t, testContext(t), t.TempDir(), fakeProxyToolsEnv(t), args...)
+			require.Error(t, err)
+			assert.Regexp(t, "(?m)^Error: "+regexp.QuoteMeta(fmt.Sprintf(tc.want, tc.endpoint))+"$", stdout+"\n"+stderr)
+		})
+	}
+
+	t.Run("status without Microsoft.Resources", func(t *testing.T) {
+		t.Parallel()
+		e := append(env.With(env.DisableEvents, "1").WithHome(t.TempDir()), unreachableDockerHost)
+		stdout, stderr, err := runLstk(t, testContext(t), t.TempDir(), e, "--endpoint-url", partialAzure.URL, "status")
+		require.NoError(t, err, "stderr: %s", stderr)
+		assert.Regexp(t, `(?m)^\S+ LocalStack AWS Emulator is running$`, stdout)
+	})
 }
