@@ -76,7 +76,7 @@ func Status(ctx context.Context, rt runtime.Runtime, containers []config.Contain
 		}
 
 		sink.Emit(output.InstanceInfoEvent{
-			EmulatorName:  c.DisplayName(),
+			EmulatorName:  runningDisplayName(ctx, rt, name, c.Type),
 			Version:       version,
 			Host:          host,
 			ContainerName: name,
@@ -124,7 +124,7 @@ func StatusExternal(ctx context.Context, target *endpoint.Target, clients map[co
 	}
 
 	sink.Emit(output.InstanceInfoEvent{
-		EmulatorName: target.Type.DisplayName(),
+		EmulatorName: target.DisplayName(),
 		Version:      version,
 		Host:         target.URL,
 	})

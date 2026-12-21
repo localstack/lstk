@@ -91,7 +91,7 @@ Examples:
 			if err != nil {
 				return emitValidationError(sink, err)
 			}
-			if target != nil && target.Type != config.EmulatorAWS {
+			if target != nil && !target.Serves(config.EmulatorAWS) {
 				return emitValidationError(sink, fmt.Errorf("lstk sam requires the AWS emulator, but the endpoint at %s is a %s", target.URL, target.Type.DisplayName()))
 			}
 

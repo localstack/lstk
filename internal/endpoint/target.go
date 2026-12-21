@@ -40,8 +40,27 @@ type Target struct {
 	// URL is the normalized endpoint, e.g. "http://localhost:4566" (no
 	// trailing slash).
 	URL string
-	// Type is the emulator type determined by probing the endpoint.
+	// Type is the emulator type determined by probing the endpoint. A Fusion
+	// endpoint is typed AWS, for the callers that need a single type.
 	Type config.EmulatorType
+	// Fusion reports that the endpoint runs the AWS and Azure emulators together.
+	Fusion bool
+}
+
+// Serves reports whether requests for emulator type e can go to this target.
+func (t *Target) Serves(e config.EmulatorType) bool {
+	if t.Fusion && (e == config.EmulatorAWS || e == config.EmulatorAzure) {
+		return true
+	}
+	return t.Type == e
+}
+
+// DisplayName names the target's emulator in human-readable output.
+func (t *Target) DisplayName() string {
+	if t.Fusion {
+		return config.FusionDisplayName
+	}
+	return t.Type.DisplayName()
 }
 
 // HostPort returns the bare host:port of the target, discarding the scheme.
@@ -127,12 +146,12 @@ func Resolve(ctx context.Context, cmd *cobra.Command) (*Target, error) {
 		return nil, err
 	}
 
-	emulatorType, err := probeType(ctx, normalized)
+	emulatorType, fusion, err := probeType(ctx, normalized)
 	if err != nil {
 		return nil, err
 	}
 
-	return &Target{URL: normalized, Type: emulatorType}, nil
+	return &Target{URL: normalized, Type: emulatorType, Fusion: fusion}, nil
 }
 
 // rawURL applies the source precedence: --endpoint-url flag, LSTK_ENDPOINT_URL,
@@ -209,28 +228,41 @@ var awsSignatureServices = []string{"s3", "sqs", "sts", "iam", "lambda", "dynamo
 // LocalStack Snowflake health payload — the Snowflake product requires a
 // licensed emulator to inspect, which wasn't available to verify this
 // against. See design.md's Open Questions for add-endpoint-url-flag.
-func probeType(ctx context.Context, endpointURL string) (config.EmulatorType, error) {
+func probeType(ctx context.Context, endpointURL string) (emulatorType config.EmulatorType, fusion bool, err error) {
 	health, err := fetchJSON[healthResponse](ctx, endpointURL+"/_localstack/health")
 	if err != nil {
-		return "", unreachable(ctx, endpointURL, err)
+		return "", false, unreachable(ctx, endpointURL, err)
+	}
+
+	if isFusion(health.Services) {
+		return config.EmulatorAWS, true, nil
 	}
 
 	if health.Version != "" {
 		if t := classifyByServices(health.Services); t != "" {
-			return t, nil
+			return t, false, nil
 		}
-		return "", &IndeterminateTypeError{URL: endpointURL}
+		return "", false, &IndeterminateTypeError{URL: endpointURL}
 	}
 
 	// Azure's /_localstack/health omits "version" — fall back to /_localstack/info.
 	info, err := fetchJSON[infoResponse](ctx, endpointURL+"/_localstack/info")
 	if err != nil {
-		return "", &UnreachableError{URL: endpointURL, Cause: err}
+		return "", false, &UnreachableError{URL: endpointURL, Cause: err}
 	}
 	if info.Version == "" {
-		return "", &IndeterminateTypeError{URL: endpointURL}
+		return "", false, &IndeterminateTypeError{URL: endpointURL}
 	}
-	return config.EmulatorAzure, nil
+	return config.EmulatorAzure, false, nil
+}
+
+// isFusion reports whether a health "services" map belongs to a Fusion emulator. It
+// needs both keys because each belongs to one product only: s3 alone is any AWS
+// emulator. The version cannot tell: the Snowflake image reports the same one as Fusion.
+func isFusion(services map[string]string) bool {
+	_, aws := services["s3"]
+	_, azure := services["Microsoft.Resources"]
+	return aws && azure
 }
 
 // unreachable builds the error for a failed health probe. Before giving up it

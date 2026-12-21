@@ -62,6 +62,10 @@ func (e EmulatorType) DisplayName() string {
 	return fmt.Sprintf("LocalStack %s Emulator", e.ShortName())
 }
 
+// FusionDisplayName names a Fusion emulator, which runs several emulator types in one
+// container, so naming the one type it was started or detected as would mislead.
+const FusionDisplayName = "LocalStack Emulator"
+
 // SelfValidatesLicense reports whether the emulator container performs its own
 // license activation on startup. For these emulators lstk skips its pre-flight
 // platform license check (the LocalStack platform API has no catalog entry for

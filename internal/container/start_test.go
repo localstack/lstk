@@ -202,7 +202,7 @@ func TestEmitAlreadyRunning_IncludesRunningVersion(t *testing.T) {
 	var out bytes.Buffer
 	sink := output.NewPlainSink(&out)
 
-	emitAlreadyRunning(context.Background(), sink, runtime.ContainerConfig{EmulatorType: config.EmulatorAWS, Port: port}, "", "", false)
+	emitAlreadyRunning(context.Background(), sink, runtime.ContainerConfig{EmulatorType: config.EmulatorAWS, Port: port}, config.EmulatorAWS.DisplayName(), "", "", false)
 
 	got := out.String()
 	assert.Contains(t, got, "2026.5.3 is already running")
@@ -215,7 +215,7 @@ func TestEmitAlreadyRunning_FallsBackWhenVersionUnavailable(t *testing.T) {
 
 	// Nothing is listening on this port, so the version lookup fails and we
 	// fall back to the bare note.
-	emitAlreadyRunning(context.Background(), sink, runtime.ContainerConfig{EmulatorType: config.EmulatorAWS, Port: "0"}, "", "", false)
+	emitAlreadyRunning(context.Background(), sink, runtime.ContainerConfig{EmulatorType: config.EmulatorAWS, Port: "0"}, config.EmulatorAWS.DisplayName(), "", "", false)
 
 	got := out.String()
 	assert.Contains(t, got, "is already running")
@@ -274,7 +274,7 @@ func TestSelectContainersToStart_AttachesWhenExternalContainerOnConfiguredPort(t
 	mockRT.EXPECT().InspectBrief(gomock.Any(), c.Name).Return(runtime.ContainerBrief{}, nil)
 	mockRT.EXPECT().FindRunningByImage(gomock.Any(), config.KnownImageRepos(), "4566/tcp").
 		Return(&runtime.RunningContainer{Name: "external-container", Image: "localstack/localstack-pro:3.5.0", BoundPort: "4566"}, nil)
-	mockRT.EXPECT().ContainerEnv(gomock.Any(), "external-container").Return(nil, nil)
+	mockRT.EXPECT().ContainerEnv(gomock.Any(), "external-container").Return(nil, nil).AnyTimes()
 
 	var out bytes.Buffer
 	sink := output.NewPlainSink(&out)
@@ -304,7 +304,7 @@ func TestSelectContainersToStart_AttachesWhenExternalContainerVersionDiffers(t *
 	mockRT.EXPECT().InspectBrief(gomock.Any(), c.Name).Return(runtime.ContainerBrief{}, nil)
 	mockRT.EXPECT().FindRunningByImage(gomock.Any(), config.KnownImageRepos(), "4566/tcp").
 		Return(&runtime.RunningContainer{Name: "external-container", Image: "localstack/localstack-pro:3.5.0", BoundPort: "4566"}, nil)
-	mockRT.EXPECT().ContainerEnv(gomock.Any(), "external-container").Return(nil, nil)
+	mockRT.EXPECT().ContainerEnv(gomock.Any(), "external-container").Return(nil, nil).AnyTimes()
 
 	var out bytes.Buffer
 	sink := output.NewPlainSink(&out)
@@ -353,6 +353,8 @@ func TestSelectContainersToStart_QueuesContainerWhenNoneRunningOnPort(t *testing
 func TestSelectContainersToStart_ErrorsOnEmulatorTypeMismatch(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	mockRT := runtime.NewMockRuntime(ctrl)
+	mockRT.EXPECT().ContainerEnv(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
+	mockRT.EXPECT().ContainerEnv(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	mockTel := telemetry.New("", true)
 
 	c := runtime.ContainerConfig{

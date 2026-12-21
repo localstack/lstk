@@ -144,3 +144,10 @@ func TestSetEmulatorType_ErrorsWithoutContainersBlock(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, string(got), `type = "custom"`, "the unrelated key must be left untouched on error")
 }
+
+func TestFusionDisplayNameNamesNoProduct(t *testing.T) {
+	assert.Equal(t, "LocalStack Emulator", FusionDisplayName)
+	for _, e := range []EmulatorType{EmulatorAWS, EmulatorAzure, EmulatorSnowflake} {
+		assert.NotContains(t, FusionDisplayName, e.ShortName())
+	}
+}

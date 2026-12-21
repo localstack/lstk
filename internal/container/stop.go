@@ -37,6 +37,8 @@ func Stop(ctx context.Context, rt runtime.Runtime, sink output.Sink, containers 
 		stopStart := time.Now()
 
 		stopTimeout := containerStopTimeout(ctx, rt, name)
+		// Before the stop: the container may be removed once it exits.
+		displayName := runningDisplayName(ctx, rt, name, c.Type)
 
 		sink.Emit(output.SpinnerStart("Stopping LocalStack..."))
 		stopCtx, stopCancel := context.WithTimeout(ctx, stopWait(stopTimeout))
@@ -49,7 +51,7 @@ func Stop(ctx context.Context, rt runtime.Runtime, sink output.Sink, containers 
 		}
 		stopCancel()
 		sink.Emit(output.SpinnerStop())
-		sink.Emit(output.EmulatorStoppedEvent{Type: string(c.Type), Name: name, DisplayName: c.DisplayName(), WasRunning: true})
+		sink.Emit(output.EmulatorStoppedEvent{Type: string(c.Type), Name: name, DisplayName: displayName, WasRunning: true})
 
 		opts.Telemetry.EmitEmulatorLifecycleEvent(ctx, telemetry.LifecycleEvent{
 			EventType:      telemetry.LifecycleStop,

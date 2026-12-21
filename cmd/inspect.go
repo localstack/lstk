@@ -65,7 +65,7 @@ func resolveInspectTarget(cmd *cobra.Command, cfg *env.Env, sink output.Sink) (i
 		return fail(output.ErrorEvent{Title: err.Error(), Code: output.ErrEmulatorNotRunning})
 	}
 	if remote != nil {
-		if remote.Type != config.EmulatorAWS {
+		if !remote.Serves(config.EmulatorAWS) {
 			return fail(output.ErrorEvent{
 				Title: fmt.Sprintf("App Inspector is only available for the AWS emulator, but the endpoint at %s is a %s", remote.URL, remote.Type.DisplayName()),
 				Code:  output.ErrEmulatorWrongType,

@@ -142,6 +142,7 @@ func TestApplyEmulatorType_RefusesSwitchWhenDifferentEmulatorRunning(t *testing.
 
 	ctrl := gomock.NewController(t)
 	mockRT := runtime.NewMockRuntime(ctrl)
+	mockRT.EXPECT().ContainerEnv(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	mockRT.EXPECT().FindRunningByImage(gomock.Any(), config.KnownImageRepos(), "4566/tcp").
 		Return(&runtime.RunningContainer{Name: "localstack-azure", Image: "localstack/localstack-azure:latest", BoundPort: "4566"}, nil)
 
@@ -214,6 +215,7 @@ func TestApplyEmulatorType_RefusesFirstRunWhenDifferentEmulatorRunning(t *testin
 
 	ctrl := gomock.NewController(t)
 	mockRT := runtime.NewMockRuntime(ctrl)
+	mockRT.EXPECT().ContainerEnv(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	mockRT.EXPECT().FindRunningByImage(gomock.Any(), config.KnownImageRepos(), "4566/tcp").
 		Return(&runtime.RunningContainer{Name: "localstack-aws", Image: "localstack/localstack-pro:latest", BoundPort: "4566"}, nil)
 

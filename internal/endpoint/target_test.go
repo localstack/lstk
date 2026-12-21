@@ -201,7 +201,7 @@ func TestProbeType(t *testing.T) {
 	t.Run("aws detected via services map", func(t *testing.T) {
 		srv := healthServer(t, `{"version":"3.0.2","services":{"s3":"available","sqs":"available"}}`)
 		defer srv.Close()
-		typ, err := probeType(context.Background(), srv.URL)
+		typ, _, err := probeType(context.Background(), srv.URL)
 		require.NoError(t, err)
 		assert.Equal(t, config.EmulatorAWS, typ)
 	})
@@ -209,7 +209,7 @@ func TestProbeType(t *testing.T) {
 	t.Run("snowflake detected via services map", func(t *testing.T) {
 		srv := healthServer(t, `{"version":"3.0.2","services":{"snowflake":"available"}}`)
 		defer srv.Close()
-		typ, err := probeType(context.Background(), srv.URL)
+		typ, _, err := probeType(context.Background(), srv.URL)
 		require.NoError(t, err)
 		assert.Equal(t, config.EmulatorSnowflake, typ)
 	})
@@ -225,7 +225,7 @@ func TestProbeType(t *testing.T) {
 		srv := httptest.NewServer(mux)
 		defer srv.Close()
 
-		typ, err := probeType(context.Background(), srv.URL)
+		typ, _, err := probeType(context.Background(), srv.URL)
 		require.NoError(t, err)
 		assert.Equal(t, config.EmulatorAzure, typ)
 	})
@@ -233,7 +233,7 @@ func TestProbeType(t *testing.T) {
 	t.Run("indeterminate when services map has no recognizable signature", func(t *testing.T) {
 		srv := healthServer(t, `{"version":"3.0.2","services":{"something-unknown":"available"}}`)
 		defer srv.Close()
-		_, err := probeType(context.Background(), srv.URL)
+		_, _, err := probeType(context.Background(), srv.URL)
 		require.Error(t, err)
 		var indeterminate *IndeterminateTypeError
 		assert.ErrorAs(t, err, &indeterminate)
@@ -250,14 +250,14 @@ func TestProbeType(t *testing.T) {
 		srv := httptest.NewServer(mux)
 		defer srv.Close()
 
-		_, err := probeType(context.Background(), srv.URL)
+		_, _, err := probeType(context.Background(), srv.URL)
 		require.Error(t, err)
 		var indeterminate *IndeterminateTypeError
 		assert.ErrorAs(t, err, &indeterminate)
 	})
 
 	t.Run("unreachable endpoint fails closed", func(t *testing.T) {
-		_, err := probeType(context.Background(), "http://127.0.0.1:1")
+		_, _, err := probeType(context.Background(), "http://127.0.0.1:1")
 		require.Error(t, err)
 		var unreachable *UnreachableError
 		assert.ErrorAs(t, err, &unreachable)
@@ -268,7 +268,7 @@ func TestProbeType(t *testing.T) {
 			w.WriteHeader(http.StatusNotFound)
 		}))
 		defer srv.Close()
-		_, err := probeType(context.Background(), srv.URL)
+		_, _, err := probeType(context.Background(), srv.URL)
 		require.Error(t, err)
 		var unreachable *UnreachableError
 		assert.ErrorAs(t, err, &unreachable)
@@ -279,7 +279,7 @@ func TestProbeType(t *testing.T) {
 			_, _ = w.Write([]byte("<html>not localstack</html>"))
 		}))
 		defer srv.Close()
-		_, err := probeType(context.Background(), srv.URL)
+		_, _, err := probeType(context.Background(), srv.URL)
 		require.Error(t, err)
 		var unreachable *UnreachableError
 		assert.ErrorAs(t, err, &unreachable)
@@ -313,7 +313,7 @@ func TestProbeType_SchemeMismatch(t *testing.T) {
 		defer srv.Close()
 
 		httpsURL := strings.Replace(srv.URL, "http://", "https://", 1)
-		_, err := probeType(context.Background(), httpsURL)
+		_, _, err := probeType(context.Background(), httpsURL)
 		require.Error(t, err)
 
 		var mismatch *SchemeMismatchError
@@ -328,7 +328,7 @@ func TestProbeType_SchemeMismatch(t *testing.T) {
 	})
 
 	t.Run("no suggestion when the other scheme is equally unreachable", func(t *testing.T) {
-		_, err := probeType(context.Background(), "http://127.0.0.1:1")
+		_, _, err := probeType(context.Background(), "http://127.0.0.1:1")
 		require.Error(t, err)
 
 		var mismatch *SchemeMismatchError
@@ -355,4 +355,84 @@ func healthServer(t *testing.T, body string) *httptest.Server {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(body))
 	}))
+}
+
+func TestIsFusion(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		services map[string]string
+		want     bool
+	}{
+		{"fusion", map[string]string{"s3": "available", "sqs": "available", "Microsoft.Resources": "available", "Microsoft.Storage": "available"}, true},
+		{"fusion listing snowflake", map[string]string{"s3": "available", "Microsoft.Resources": "available", "snowflake": "available"}, true},
+		{"any service status counts", map[string]string{"s3": "disabled", "Microsoft.Resources": "error"}, true},
+		{"snowflake image", map[string]string{"snowflake": "available"}, false},
+		{"s3 alone", map[string]string{"s3": "available", "sqs": "available"}, false},
+		{"Microsoft.Resources alone", map[string]string{"Microsoft.Resources": "available"}, false},
+		{"other Azure providers only", map[string]string{"s3": "available", "Microsoft.Storage": "available"}, false},
+		{"keys are case-sensitive", map[string]string{"s3": "available", "microsoft.resources": "available"}, false},
+		{"no services", nil, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, isFusion(tc.services))
+		})
+	}
+}
+
+func TestProbeType_Fusion(t *testing.T) {
+	t.Run("fusion is aws, serves aws and azure, and names no product", func(t *testing.T) {
+		srv := healthServer(t, `{"version":"2026.12.0","services":{"s3":"available","Microsoft.Resources":"available","snowflake":"available"}}`)
+		defer srv.Close()
+
+		target, err := Resolve(context.Background(), cmdWithEndpointURL(t, srv.URL))
+		require.NoError(t, err)
+		assert.Equal(t, config.EmulatorAWS, target.Type)
+		assert.True(t, target.Fusion)
+		assert.True(t, target.Serves(config.EmulatorAWS))
+		assert.True(t, target.Serves(config.EmulatorAzure))
+		assert.False(t, target.Serves(config.EmulatorSnowflake))
+		assert.Equal(t, "LocalStack Emulator", target.DisplayName())
+	})
+
+	t.Run("fusion is recognized without a version", func(t *testing.T) {
+		srv := healthServer(t, `{"services":{"s3":"available","Microsoft.Resources":"available"}}`)
+		defer srv.Close()
+
+		typ, fusion, err := probeType(context.Background(), srv.URL)
+		require.NoError(t, err)
+		assert.Equal(t, config.EmulatorAWS, typ)
+		assert.True(t, fusion)
+	})
+
+	t.Run("snowflake image at the fusion version stays snowflake", func(t *testing.T) {
+		srv := healthServer(t, `{"version":"2026.12.0+cf1805e","edition":"pro","services":{"snowflake":"available"}}`)
+		defer srv.Close()
+
+		target, err := Resolve(context.Background(), cmdWithEndpointURL(t, srv.URL))
+		require.NoError(t, err)
+		assert.Equal(t, config.EmulatorSnowflake, target.Type)
+		assert.False(t, target.Fusion)
+		assert.False(t, target.Serves(config.EmulatorAWS))
+		assert.True(t, target.Serves(config.EmulatorSnowflake))
+		assert.Equal(t, "LocalStack Snowflake Emulator", target.DisplayName())
+	})
+
+	t.Run("aws without Microsoft.Resources is not fusion", func(t *testing.T) {
+		srv := healthServer(t, `{"version":"3.0.2","services":{"s3":"available","Microsoft.Storage":"available"}}`)
+		defer srv.Close()
+
+		target, err := Resolve(context.Background(), cmdWithEndpointURL(t, srv.URL))
+		require.NoError(t, err)
+		assert.Equal(t, config.EmulatorAWS, target.Type)
+		assert.False(t, target.Fusion)
+		assert.False(t, target.Serves(config.EmulatorAzure))
+		assert.Equal(t, "LocalStack AWS Emulator", target.DisplayName())
+	})
+}
+
+func cmdWithEndpointURL(t *testing.T, url string) *cobra.Command {
+	t.Helper()
+	cmd := cmdWithEndpointFlag(t)
+	require.NoError(t, cmd.Flags().Set(FlagName, url))
+	return cmd
 }

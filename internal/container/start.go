@@ -490,10 +490,10 @@ func runPostStartSetups(ctx context.Context, rt runtime.Runtime, sink output.Sin
 	return results, nil
 }
 
-// emitAlreadyRunning renders the "already running" notices for c and
-// returns its StartResult.
-func emitAlreadyRunning(ctx context.Context, sink output.Sink, c runtime.ContainerConfig, localStackHost, webAppURL string, persist bool) StartResult {
-	name := c.EmulatorType.DisplayName()
+// emitAlreadyRunning renders the "already running" notices for c, naming it
+// displayName, and returns its StartResult.
+func emitAlreadyRunning(ctx context.Context, sink output.Sink, c runtime.ContainerConfig, displayName, localStackHost, webAppURL string, persist bool) StartResult {
+	name := displayName
 	runningVersion := ""
 	if info, err := fetchLocalStackInfo(ctx, c.Port); err == nil && info.Version != "" {
 		// /_localstack/info may report a build suffix (e.g. "2026.5.3:04ddfd3a0");
@@ -995,7 +995,7 @@ func selectContainersToStart(ctx context.Context, rt runtime.Runtime, sink outpu
 					Text:     fmt.Sprintf("%s is already running from %s, so --image %s was not applied. Run \"lstk stop\" first to switch.", c.EmulatorType.DisplayName(), brief.Image, c.Image),
 				})
 			}
-			alreadyRunning = append(alreadyRunning, emitAlreadyRunning(ctx, sink, c, localStackHost, webAppURL, isPersistenceEnabled(ctx, rt, c.Name)))
+			alreadyRunning = append(alreadyRunning, emitAlreadyRunning(ctx, sink, c, runningDisplayName(ctx, rt, c.Name, c.EmulatorType), localStackHost, webAppURL, isPersistenceEnabled(ctx, rt, c.Name)))
 			continue
 		}
 		if brief.Exists {
@@ -1011,8 +1011,9 @@ func selectContainersToStart(ctx context.Context, rt runtime.Runtime, sink outpu
 		if found != nil {
 			foundType := found.EmulatorType()
 			if foundType != "" && foundType != c.EmulatorType {
+				foundName := runningDisplayName(ctx, rt, found.Name, foundType)
 				sink.Emit(output.ErrorEvent{
-					Title:   fmt.Sprintf("%s is running on port %s", foundType.DisplayName(), found.BoundPort),
+					Title:   fmt.Sprintf("%s is running on port %s", foundName, found.BoundPort),
 					Summary: fmt.Sprintf("Your config specifies the %s. Only one emulator can run on a port at a time.", c.EmulatorType.DisplayName()),
 					Actions: []output.ErrorAction{
 						{Label: "Stop the running emulator:", Value: fmt.Sprintf("docker stop %s", found.Name)},
@@ -1026,11 +1027,11 @@ func selectContainersToStart(ctx context.Context, rt runtime.Runtime, sink outpu
 					ErrorCode: telemetry.ErrCodeEmulatorMismatch,
 					ErrorMsg:  fmt.Sprintf("running %s on port %s, configured %s", foundType, found.BoundPort, c.EmulatorType),
 				})
-				return nil, nil, output.NewSilentError(fmt.Errorf("%s is already running on port %s", foundType.DisplayName(), found.BoundPort))
+				return nil, nil, output.NewSilentError(fmt.Errorf("%s is already running on port %s", foundName, found.BoundPort))
 			}
 			if found.BoundPort != c.Port {
 				sink.Emit(output.ErrorEvent{
-					Title:   fmt.Sprintf("%s is already running on port %s", c.EmulatorType.DisplayName(), found.BoundPort),
+					Title:   fmt.Sprintf("%s is already running on port %s", runningDisplayName(ctx, rt, found.Name, c.EmulatorType), found.BoundPort),
 					Summary: fmt.Sprintf("Config expects port %s. Only one instance can run at a time.", c.Port),
 					Actions: []output.ErrorAction{
 						{Label: "Stop existing emulator:", Value: "lstk stop"},
@@ -1046,7 +1047,7 @@ func selectContainersToStart(ctx context.Context, rt runtime.Runtime, sink outpu
 				})
 				return nil, nil, output.NewSilentError(fmt.Errorf("LocalStack already running on port %s", found.BoundPort))
 			}
-			alreadyRunning = append(alreadyRunning, emitAlreadyRunning(ctx, sink, c, localStackHost, webAppURL, isPersistenceEnabled(ctx, rt, found.Name)))
+			alreadyRunning = append(alreadyRunning, emitAlreadyRunning(ctx, sink, c, runningDisplayName(ctx, rt, found.Name, c.EmulatorType), localStackHost, webAppURL, isPersistenceEnabled(ctx, rt, found.Name)))
 			continue
 		}
 

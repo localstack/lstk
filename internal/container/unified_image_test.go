@@ -27,6 +27,7 @@ func TestApplyEmulatorType_RefusesSwitchToAWSWhileUnifiedImageRunsAzure(t *testi
 	cfg, err := config.Get()
 	require.NoError(t, err)
 	mockRT := runtime.NewMockRuntime(gomock.NewController(t))
+	mockRT.EXPECT().ContainerEnv(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	mockRT.EXPECT().FindRunningByImage(gomock.Any(), gomock.Any(), gomock.Any()).Return(unifiedContainer(config.EmulatorAzure), nil)
 
 	var buf bytes.Buffer
@@ -39,6 +40,7 @@ func TestApplyEmulatorType_RefusesSwitchToAWSWhileUnifiedImageRunsAzure(t *testi
 func TestSelectContainersToStart_ReportsConflictWhileUnifiedImageRunsAzure(t *testing.T) {
 	c := runtime.ContainerConfig{Name: "localstack-aws", EmulatorType: config.EmulatorAWS, Port: "4566", ContainerPort: "4566/tcp"}
 	mockRT := runtime.NewMockRuntime(gomock.NewController(t))
+	mockRT.EXPECT().ContainerEnv(gomock.Any(), gomock.Any()).Return(nil, nil).AnyTimes()
 	mockRT.EXPECT().InspectBrief(gomock.Any(), c.Name).Return(runtime.ContainerBrief{}, nil)
 	mockRT.EXPECT().FindRunningByImage(gomock.Any(), gomock.Any(), gomock.Any()).Return(unifiedContainer(config.EmulatorAzure), nil)
 
