@@ -128,10 +128,11 @@ Every `error.code` is one of the following fixed constants. A failure that doesn
 | `IAC_NO_TOOL_DETECTED` | No IaC tool could be resolved for the workspace: nothing matched, and no `--tool` was given | No | `IAC` |
 | `IAC_TOOL_AMBIGUOUS` | More than one IaC tool matched the workspace and no choice could be made (no `--tool`, and nobody to prompt) | No | `IAC` |
 | `IAC_DEPLOY_FAILED` | A delegated deployment command (e.g. `terraform apply`) exited non-zero; the tool's own status is reported in `error.details` | No | `IAC` |
+| `IAC_DEPLOY_IN_PROGRESS` | Another `lstk deploy` is already deploying the same directory; retry once it has finished | Yes | `IAC` |
 
 ### Error categories
 
-`error.category` groups the 35 codes above into 8 buckets, additive alongside `code` — it exists purely so a caller that only wants coarse handling doesn't have to build and maintain its own mapping from all 35 codes. `code` is unaffected and remains the primary, stable identifier for anything more specific.
+`error.category` groups the 36 codes above into 8 buckets, additive alongside `code` — it exists purely so a caller that only wants coarse handling doesn't have to build and maintain its own mapping from all 36 codes. `code` is unaffected and remains the primary, stable identifier for anything more specific.
 
 ```
 RUNTIME    RUNTIME_UNAVAILABLE, IMAGE_PULL_FAILED, DEPENDENCY_MISSING,
@@ -163,7 +164,7 @@ INTERNAL   CANCELLED, INTERNAL_ERROR
            → catch-all: unexpected failure, or a user-initiated interruption
 
 IAC        IAC_FILE_NOT_FOUND, IAC_NO_TOOL_DETECTED, IAC_TOOL_AMBIGUOUS,
-           IAC_DEPLOY_FAILED
+           IAC_DEPLOY_FAILED, IAC_DEPLOY_IN_PROGRESS
            → the workspace's infrastructure-as-code is the problem (the
            domain `lstk deploy` operates in)
 ```

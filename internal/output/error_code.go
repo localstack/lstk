@@ -41,6 +41,7 @@ const (
 	ErrIACNoToolDetected       ErrorCode = "IAC_NO_TOOL_DETECTED"
 	ErrIACToolAmbiguous        ErrorCode = "IAC_TOOL_AMBIGUOUS"
 	ErrIACDeployFailed         ErrorCode = "IAC_DEPLOY_FAILED"
+	ErrIACDeployInProgress     ErrorCode = "IAC_DEPLOY_IN_PROGRESS"
 )
 
 // retryableCodes is the single source of truth for whether a given ErrorCode
@@ -54,6 +55,7 @@ var retryableCodes = map[ErrorCode]bool{
 	ErrSnapshotRemoteError: true,
 	ErrNetworkError:        true,
 	ErrCancelled:           true,
+	ErrIACDeployInProgress: true,
 }
 
 // Retryable reports whether the identical invocation might succeed later
@@ -135,6 +137,7 @@ var allErrorCodes = []ErrorCode{
 	ErrIACNoToolDetected,
 	ErrIACToolAmbiguous,
 	ErrIACDeployFailed,
+	ErrIACDeployInProgress,
 }
 
 // categoryByCode is the single source of truth mapping each ErrorCode to its
@@ -179,6 +182,7 @@ var categoryByCode = map[ErrorCode]ErrorCategory{
 	ErrIACNoToolDetected:       CategoryIAC,
 	ErrIACToolAmbiguous:        CategoryIAC,
 	ErrIACDeployFailed:         CategoryIAC,
+	ErrIACDeployInProgress:     CategoryIAC,
 }
 
 // Category reports the code's static, coarse grouping. Every ErrorCode in

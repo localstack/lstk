@@ -40,6 +40,7 @@ Every `error.code` value emitted in a JSON envelope SHALL be one of a fixed, doc
 | `IAC_NO_TOOL_DETECTED` | No IaC tool could be resolved for the workspace: nothing matched, and no `--tool` was given | No | `IAC` |
 | `IAC_TOOL_AMBIGUOUS` | More than one IaC tool matched the workspace and no choice could be made (no `--tool`, and nobody to prompt) | No | `IAC` |
 | `IAC_DEPLOY_FAILED` | A delegated deployment command (e.g. `terraform apply`) exited non-zero; the tool's own status is reported in `error.details` | No | `IAC` |
+| `IAC_DEPLOY_IN_PROGRESS` | Another `lstk deploy` is already deploying the same directory; retry once it has finished | Yes | `IAC` |
 
 #### Scenario: Error code is one of the documented constants
 - **WHEN** any JSON-capable command emits an `error` object
