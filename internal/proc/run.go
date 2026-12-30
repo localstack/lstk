@@ -1,7 +1,8 @@
 // Package proc runs wrapped external tools (aws, terraform, cdk, sam, az, and
 // extensions) so that termination signals reach the child gracefully instead of
-// hard-killing it, and lets a caller record whose failure a non-zero exit was
-// (MarkUserToolExit) — a separate claim from having run through Run.
+// hard-killing it and a Windows batch file gets its arguments intact, and lets a
+// caller record whose failure a non-zero exit was (MarkUserToolExit) — a
+// separate claim from having run through Run.
 package proc
 
 import (
@@ -57,6 +58,9 @@ func attachedToTerminal() bool {
 // delivers Ctrl-C to the child via the foreground process group). npm/launcher.js
 // forwards unconditionally instead — safe there because its child is lstk,
 // which tolerates duplicate signals; wrapped tools like terraform do not.
+//
+// On Windows a batch file (az.cmd, sam.cmd, npm shims) gets a command line
+// cmd.exe parses correctly; see quoteBatchCmdLine.
 func Run(cmd *exec.Cmd) error {
 	// Disarm exec.CommandContext's SIGKILL-on-cancel (no-op for a plain
 	// exec.Command, whose Cancel is nil).
@@ -73,6 +77,7 @@ func Run(cmd *exec.Cmd) error {
 	signal.Notify(sigCh, forwardedSignals...)
 	defer signal.Stop(sigCh)
 
+	quoteBatchCmdLine(cmd)
 	if err := cmd.Start(); err != nil {
 		return err
 	}
