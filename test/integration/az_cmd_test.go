@@ -2,10 +2,13 @@ package integration_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/localstack/lstk/internal/snap"
@@ -140,6 +143,38 @@ func TestAzCommandConfigFlagSelectsConfigFile(t *testing.T) {
 		"--endpoint-url", srv.URL, "az", "group", "list")
 	require.Error(t, err, "without --config the azure setup marker must not be found")
 	snap.Match(t, sanitizeOutput(stdout))
+}
+
+// The Azure CLI's MSI installs az.cmd under C:\Program Files. Windows runs a
+// batch file through cmd.exe, which mangled the quotes os/exec puts around that
+// path and around arguments like a JSON value, so az never ran. The batch file
+// is the subject here, which is why this test fakes az with one.
+func TestAzCommandRunsBatchFileUnderPathWithSpaces(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("batch files run through cmd.exe only on Windows")
+	}
+	t.Parallel()
+	srv := azureHealthServer(t)
+	configPath := azureConfigWithSetupMarker(t)
+
+	azDir := filepath.Join(t.TempDir(), "Program Files", "Azure CLI", "wbin")
+	require.NoError(t, os.MkdirAll(azDir, 0o755))
+	installFakeTool(t, azDir, "az-python", fakeToolConfig{
+		Stdout: []string{"ARG1:{arg1}", "ARG2:{arg2}", "ARG3:{arg3}", "ARG4:{arg4}", "ARG5:{arg5}", "ARG6:{arg6}", "ARG7:{arg7}", "ARG8:{arg8}", "ARG9:{arg9}", "ARG10:{arg10}"},
+	})
+	require.NoError(t, os.WriteFile(filepath.Join(azDir, "az.cmd"), []byte("@\"%~dp0az-python.exe\" %*\r\n"), 0o755))
+
+	e := azFakeEnv(t, azDir+";"+filepath.Join(os.Getenv("SystemRoot"), "System32"), t.TempDir())
+	cloudConfig := `{"endpoints":{"resourceManager":"https://azure.localhost.localstack.cloud:4566/"}}`
+	want := []string{"cloud", "register", "--name", "LocalStack", "--cloud-config", cloudConfig, "--tags", "env=dev team=lstk", "--dir", `C:\dir with space\`}
+	args := append([]string{"--endpoint-url", srv.URL, "--config", configPath, "az"}, want...)
+	stdout, stderr, err := runLstk(t, testContext(t), t.TempDir(), e, args...)
+	require.NoError(t, err, "stdout: %s\nstderr: %s", stdout, stderr)
+
+	lines := strings.Split(strings.ReplaceAll(stdout, "\r\n", "\n"), "\n")
+	for i, arg := range want {
+		assert.Contains(t, lines, fmt.Sprintf("ARG%d:%s", i+1, arg))
+	}
 }
 
 func TestAzCommandShowsSpinnerForSlowOperation(t *testing.T) {
