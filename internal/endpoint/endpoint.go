@@ -10,12 +10,15 @@ import (
 
 const Hostname = "localhost.localstack.cloud"
 
-const DNSRebindNote = "Could not resolve localhost.localstack.cloud, falling back to 127.0.0.1."
+// DNSRebindNote names the subdomains, since that is what ResolveHost probes:
+// a hosts file entry can make the bare name resolve while they still do not.
+const DNSRebindNote = "Could not resolve subdomains of localhost.localstack.cloud, falling back to 127.0.0.1."
 
 // ResolveHost returns the best host:port for reaching LocalStack on the given port.
 // If override is non-empty it is returned as-is. Otherwise a DNS check is performed;
-// if Hostname does not resolve to 127.0.0.1 (e.g. DNS rebind protection is active),
-// it falls back to 127.0.0.1 directly.
+// if subdomains of Hostname do not resolve to 127.0.0.1 (e.g. DNS rebind protection
+// is active), it falls back to 127.0.0.1 directly, since S3, Snowflake and Azure
+// endpoints are subdomains.
 func ResolveHost(ctx context.Context, port, override string) (host string, dnsOK bool) {
 	ctx, span := otel.Tracer("github.com/localstack/lstk/internal/endpoint").Start(ctx, "endpoint.ResolveHost")
 	defer span.End()
