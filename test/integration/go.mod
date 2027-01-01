@@ -11,7 +11,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.119.3
 	github.com/aws/aws-sdk-go-v2/service/sqs v1.55.3
 	github.com/charmbracelet/x/xpty v0.1.4
-	github.com/creack/pty v1.1.24
+	github.com/creack/pty v1.1.25
 	github.com/google/uuid v1.6.0
 	github.com/moby/moby/api v1.57.1
 	github.com/moby/moby/client v0.6.4
